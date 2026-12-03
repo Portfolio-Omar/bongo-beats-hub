@@ -1,0 +1,470 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, Crown, Dice5, Dice6, HelpCircle, Home, Medal, RotateCcw, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useLanguage } from '@/context/LanguageContext';
+import {
+  absoluteTrackPosition,
+  chooseExpertMove,
+  createLudoGame,
+  FINISH_PROGRESS,
+  getLegalTokenIndices,
+  HOME_LANES,
+  isSafeTrackPosition,
+  moveLudoToken,
+  PLAYER_COLORS,
+  rollLudoDie,
+  TRACK_COORDINATES,
+  type GameMode,
+  type LudoState,
+  type PlayerColor,
+} from '@/games/ludoEngine';
+
+type BoardTheme = 'classic' | 'midnight' | 'carnival';
+type BoardPosition = { x: number; y: number };
+type Piece = { playerIndex: number; tokenIndex: number; color: PlayerColor; progress: number };
+
+const COLOR_NAMES: Record<PlayerColor, { en: string; sw: string }> = {
+  red: { en: 'Ruby', sw: 'Rubini' },
+  yellow: { en: 'Gold', sw: 'Dhahabu' },
+  green: { en: 'Jade', sw: 'Jade' },
+  blue: { en: 'Sapphire', sw: 'Yakuti' },
+};
+
+const BASE_GRID: Record<PlayerColor, { column: number; row: number }> = {
+  red: { column: 1, row: 1 },
+  yellow: { column: 10, row: 1 },
+  green: { column: 10, row: 10 },
+  blue: { column: 1, row: 10 },
+};
+
+const START_POSITION: Record<PlayerColor, number> = { red: 0, yellow: 13, green: 26, blue: 39 };
+const DIE_PIPS: Record<number, number[]> = {
+  1: [4],
+  2: [0, 8],
+  3: [0, 4, 8],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8],
+};
+
+function colorName(color: PlayerColor, language: string) {
+  return COLOR_NAMES[color][language === 'sw' ? 'sw' : 'en'];
+}
+
+const Ludo: React.FC = () => {
+  const { t, language } = useLanguage();
+  const isSwahili = language === 'sw';
+  const [game, setGame] = useState<LudoState | null>(null);
+  const [theme, setTheme] = useState<BoardTheme>('classic');
+  const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem('ludo-sound') !== 'off');
+  const [rolling, setRolling] = useState(false);
+  const [moving, setMoving] = useState<{ player: number; token: number; progress: number } | null>(null);
+  const [showRules, setShowRules] = useState(false);
+  const [seed, setSeed] = useState(0);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const animationTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const aiTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [displayTime, setDisplayTime] = useState(0);
+
+  const pieceColors = useMemo(() => new Map(PLAYER_COLORS.map((color, playerIndex) => [color, playerIndex])), []);
+  const currentGame = game;
+  const currentPlayer = currentGame?.players[currentGame.turn];
+  const legalTokens = useMemo(() => currentGame ? getLegalTokenIndices(currentGame) : [], [currentGame]);
+
+  useEffect(() => {
+    return () => {
+      animationTimersRef.current.forEach(clearTimeout);
+      if (aiTimerRef.current) clearTimeout(aiTimerRef.current);
+      audioContextRef.current?.close().catch(() => undefined);
+    };
+  }, []);
+
+  const playSound = useCallback((kind: 'roll' | 'move' | 'capture' | 'finish' | 'win') => {
+    if (!soundEnabled) return;
+    try {
+      const context = audioContextRef.current ?? new AudioContext();
+      audioContextRef.current = context;
+      if (context.state === 'suspended') void context.resume();
+      const now = context.currentTime;
+      const notes = kind === 'roll' ? [260, 390, 540]
+        : kind === 'capture' ? [620, 420, 690]
+          : kind === 'finish' ? [520, 690, 850]
+            : kind === 'win' ? [523, 659, 784, 1047]
+              : [440, 540];
+      notes.forEach((frequency, index) => {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = kind === 'roll' ? 'triangle' : 'sine';
+        oscillator.frequency.setValueAtTime(frequency, now + index * 0.075);
+        gain.gain.setValueAtTime(0.0001, now + index * 0.075);
+        gain.gain.exponentialRampToValueAtTime(0.075, now + index * 0.075 + 0.016);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + index * 0.075 + 0.14);
+        oscillator.connect(gain);
+        gain.connect(context.destination);
+        oscillator.start(now + index * 0.075);
+        oscillator.stop(now + index * 0.075 + 0.15);
+      });
+    } catch {
+      // Game audio is optional; a browser without Web Audio can still play.
+    }
+  }, [soundEnabled]);
+
+  const startGame = (mode: GameMode) => {
+    animationTimersRef.current.forEach(clearTimeout);
+    animationTimersRef.current = [];
+    setMoving(null);
+    setRolling(false);
+    setDisplayTime(0);
+    setGame(createLudoGame(mode));
+    setSeed((value) => value + 1);
+  };
+
+  const rollFor = useCallback((state: LudoState) => {
+    if (rolling || moving || state.phase !== 'roll') return;
+    setRolling(true);
+    playSound('roll');
+    const timer = setTimeout(() => {
+      setRolling(false);
+      setGame((latest) => latest ? rollLudoDie(latest) : latest);
+    }, 640);
+    animationTimersRef.current.push(timer);
+  }, [moving, playSound, rolling]);
+
+  const animateMove = useCallback((state: LudoState, tokenIndex: number) => {
+    if (moving) return;
+    const playerIndex = state.turn;
+    const oldProgress = state.tokens[playerIndex]?.[tokenIndex];
+    if (oldProgress === undefined || state.dieValue === null || !getLegalTokenIndices(state).includes(tokenIndex)) return;
+
+    const target = oldProgress === -1 ? 0 : oldProgress + state.dieValue;
+    setMoving({ player: playerIndex, token: tokenIndex, progress: oldProgress });
+    const path = oldProgress === -1 ? [0] : Array.from({ length: target - oldProgress }, (_, index) => oldProgress + index + 1);
+    const tick = (step: number) => {
+      const progress = path[step];
+      setMoving({ player: playerIndex, token: tokenIndex, progress });
+      setDisplayTime((value) => value + 1);
+      if (step < path.length - 1) {
+        const timer = setTimeout(() => tick(step + 1), 105);
+        animationTimersRef.current.push(timer);
+        return;
+      }
+
+      const result = moveLudoToken(state, tokenIndex);
+      setGame(result.state);
+      setMoving(null);
+      if (result.state.winner !== null) playSound('win');
+      else if (result.captured > 0) playSound('capture');
+      else if (result.finished) playSound('finish');
+      else playSound('move');
+    };
+
+    const firstTimer = setTimeout(() => tick(0), 110);
+    animationTimersRef.current.push(firstTimer);
+  }, [moving, playSound]);
+
+  useEffect(() => {
+    if (!currentGame || currentGame.phase === 'finished' || !currentPlayer?.isAI || rolling || moving) return;
+    const aiState = currentGame;
+    aiTimerRef.current = setTimeout(() => {
+      if (aiState.phase === 'roll') {
+        rollFor(aiState);
+        return;
+      }
+      const chosenToken = chooseExpertMove(aiState);
+      if (chosenToken !== null) animateMove(aiState, chosenToken);
+    }, 850);
+    return () => {
+      if (aiTimerRef.current) clearTimeout(aiTimerRef.current);
+      aiTimerRef.current = null;
+    };
+  }, [animateMove, currentGame, currentPlayer, moving, rollFor, rolling]);
+
+  const tokenDisplayPosition = useCallback((playerIndex: number, tokenIndex: number, progress: number): BoardPosition | null => {
+    const color = currentGame?.players[playerIndex]?.color ?? PLAYER_COLORS[playerIndex];
+    if (progress === FINISH_PROGRESS) return { x: 7, y: 7 };
+    if (progress < 0) return null;
+    if (progress >= 52) {
+      const laneCoordinate = HOME_LANES[color][progress - 52];
+      return laneCoordinate ? { x: laneCoordinate[1], y: laneCoordinate[0] } : null;
+    }
+    const trackIndex = absoluteTrackPosition(color, progress);
+    const coordinate = TRACK_COORDINATES[trackIndex];
+    return coordinate ? { x: coordinate[1], y: coordinate[0] } : null;
+  }, [currentGame]);
+
+  const piecesAt = (x: number, y: number): Piece[] => {
+    if (!currentGame) return [];
+    const pieces: Piece[] = [];
+    currentGame.tokens.forEach((positions, playerIndex) => positions.forEach((storedProgress, tokenIndex) => {
+      const progress = moving?.player === playerIndex && moving.token === tokenIndex ? moving.progress : storedProgress;
+      const location = tokenDisplayPosition(playerIndex, tokenIndex, progress);
+      if (location?.x === x && location.y === y) {
+        pieces.push({ playerIndex, tokenIndex, color: currentGame.players[playerIndex].color, progress });
+      }
+    }));
+    return pieces;
+  };
+
+  const pieceButton = (piece: Piece, key: string, yard = false) => {
+    const canMove = !!currentGame
+      && piece.playerIndex === currentGame.turn
+      && legalTokens.includes(piece.tokenIndex)
+      && !currentGame.players[piece.playerIndex].isAI
+      && !rolling
+      && !moving;
+    const isMoving = moving?.player === piece.playerIndex && moving.token === piece.tokenIndex;
+    return (
+      <button
+        key={key}
+        type="button"
+        disabled={!canMove}
+        aria-label={`${colorName(piece.color, language)} token ${piece.tokenIndex + 1}${canMove ? ', movable' : ''}`}
+        aria-pressed={canMove}
+        onClick={() => currentGame && animateMove(currentGame, piece.tokenIndex)}
+        className={`ludo-piece ludo-piece--${piece.color} ${isMoving ? 'scale-125' : ''}`}
+      >
+        <span className="text-[0.48rem] font-bold leading-none">{yard ? piece.tokenIndex + 1 : ''}</span>
+      </button>
+    );
+  };
+
+  const boardSquares = useMemo(() => {
+    const squares = new Map<string, { type: 'track' | 'lane'; color?: PlayerColor; safe?: boolean }>();
+    TRACK_COORDINATES.forEach(([y, x], index) => {
+      const startColor = PLAYER_COLORS.find((color) => START_POSITION[color] === index);
+      squares.set(`${x}:${y}`, { type: 'track', color: startColor, safe: isSafeTrackPosition(index) });
+    });
+    PLAYER_COLORS.forEach((color) => HOME_LANES[color].forEach(([y, x]) => squares.set(`${x}:${y}`, { type: 'lane', color })));
+    return squares;
+  }, []);
+
+  const activeColor = currentPlayer?.color;
+  const turnText = !currentGame
+    ? ''
+    : currentGame.phase === 'finished'
+      ? `${colorName(currentGame.players[currentGame.winner ?? 0].color, language)} ${t('ludo_wins')}`
+      : currentPlayer?.isAI
+        ? t('ludo_ai_turn')
+        : t('ludo_your_turn');
+
+  const soundToggle = () => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    localStorage.setItem('ludo-sound', next ? 'on' : 'off');
+  };
+
+  return (
+    <div className="container mx-auto max-w-7xl px-3 py-5 sm:px-6 sm:py-8">
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <Button asChild variant="ghost" size="sm" className="-ml-2 gap-2">
+          <Link to="/"><ArrowLeft className="h-4 w-4" />{t('home')}</Link>
+        </Button>
+        <div className="flex items-center gap-1" aria-label="Game settings">
+          <Button variant="ghost" size="icon" aria-label={soundEnabled ? t('ludo_sound_on') : t('ludo_sound_off')} title={soundEnabled ? t('ludo_sound_on') : t('ludo_sound_off')} onClick={soundToggle}>
+            {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+          </Button>
+          <Button variant="ghost" size="icon" aria-label={t('ludo_rules')} title={t('ludo_rules')} aria-expanded={showRules} onClick={() => setShowRules((value) => !value)}>
+            <HelpCircle className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+
+      <header className="mb-7 flex flex-col gap-3 border-b border-border/70 pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="mb-2 flex items-center gap-2 text-sm font-medium text-primary"><Sparkles className="h-4 w-4" />Bongo Beats Hub</p>
+          <h1 className="font-display text-4xl font-bold leading-tight sm:text-5xl">Ludo <span className="text-primary">Club</span></h1>
+          <p className="mt-2 max-w-xl text-sm text-muted-foreground sm:text-base">{t('ludo_subtitle')}</p>
+        </div>
+        {currentGame && (
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">{currentGame.mode === 'ai' ? t('ludo_vs_ai') : t('ludo_pass_play')}</span>
+            <Button variant="outline" size="sm" className="gap-2" onClick={() => startGame(currentGame.mode)}>
+              <RotateCcw className="h-3.5 w-3.5" />{t('ludo_new_game')}
+            </Button>
+          </div>
+        )}
+      </header>
+
+      {showRules && (
+        <section className="mb-6 border-y border-border/70 py-4" aria-label={t('ludo_rules')}>
+          <h2 className="mb-2 font-semibold">{t('ludo_rules')}</h2>
+          <div className="grid gap-2 text-sm text-muted-foreground sm:grid-cols-2 lg:grid-cols-3">
+            <p>{isSwahili ? 'Pata sita ili kuingiza kete uwanjani; sita hukupa zamu nyingine.' : 'Roll a six to leave base; each six gives another roll.'}</p>
+            <p>{isSwahili ? 'Ukifika kwenye kete ya mpinzani kwenye kisanduku kisicho salama, irudishe nyumbani.' : 'Land on an opponent off a safe square to send them back to base.'}</p>
+            <p>{isSwahili ? 'Maliza kwa idadi kamili; sita tatu mfululizo humaliza zamu.' : 'Finish with an exact roll; three sixes in a row end the turn.'}</p>
+          </div>
+        </section>
+      )}
+
+      {!currentGame ? (
+        <section className="grid overflow-hidden rounded-lg border border-border bg-card md:grid-cols-[1.05fr_0.95fr]">
+          <div className="relative flex min-h-72 flex-col justify-between overflow-hidden bg-primary/5 p-6 sm:p-9">
+            <div className="pointer-events-none absolute -right-10 -top-14 opacity-[0.12]" aria-hidden="true"><Dice6 className="h-64 w-64 rotate-12" /></div>
+            <div className="relative">
+              <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary"><Dice5 className="h-6 w-6" /></div>
+              <h2 className="max-w-md font-display text-3xl font-semibold leading-tight sm:text-4xl">{isSwahili ? 'Meza iko tayari.' : 'The board is set.'}</h2>
+              <p className="mt-3 max-w-md text-sm leading-6 text-muted-foreground">{t('ludo_first_to_home')}</p>
+            </div>
+            <div className="relative mt-8 flex items-center gap-2 text-xs text-muted-foreground"><span className="h-2 w-2 rounded-full bg-primary" />Four players · Four tokens each · No online play</div>
+          </div>
+          <div className="flex flex-col justify-center divide-y divide-border">
+            <button type="button" className="group flex w-full items-center gap-4 p-6 text-left transition-colors hover:bg-accent/50 sm:px-8 sm:py-7" onClick={() => startGame('ai')}>
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-lg border border-border bg-background text-primary transition-transform group-hover:scale-105"><Sparkles className="h-5 w-5" /></span>
+              <span className="min-w-0 flex-1"><span className="block font-semibold">{t('ludo_vs_ai')}</span><span className="mt-1 block text-sm text-muted-foreground">{t('ludo_vs_ai_desc')}</span></span>
+              <ArrowLeft className="h-4 w-4 rotate-180 text-muted-foreground transition-transform group-hover:translate-x-1" />
+            </button>
+            <button type="button" className="group flex w-full items-center gap-4 p-6 text-left transition-colors hover:bg-accent/50 sm:px-8 sm:py-7" onClick={() => startGame('pass-and-play')}>
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-lg border border-border bg-background text-primary transition-transform group-hover:scale-105"><Medal className="h-5 w-5" /></span>
+              <span className="min-w-0 flex-1"><span className="block font-semibold">{t('ludo_pass_play')}</span><span className="mt-1 block text-sm text-muted-foreground">{t('ludo_pass_play_desc')}</span></span>
+              <ArrowLeft className="h-4 w-4 rotate-180 text-muted-foreground transition-transform group-hover:translate-x-1" />
+            </button>
+          </div>
+        </section>
+      ) : (
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px] xl:gap-8">
+          <section className="relative min-w-0">
+            {currentGame.winner !== null && (
+              <div className="ludo-celebration" key={`winner-${seed}`} aria-hidden="true">
+                {Array.from({ length: 22 }, (_, index) => <i key={index} style={{ '--piece': index } as React.CSSProperties} />)}
+              </div>
+            )}
+            <div className="ludo-board mx-auto" data-ludo-theme={theme} aria-label="Four-player Ludo game board">
+              {PLAYER_COLORS.map((color) => {
+                const { column, row } = BASE_GRID[color];
+                const playerIndex = pieceColors.get(color) ?? 0;
+                const player = currentGame.players[playerIndex];
+                const active = playerIndex === currentGame.turn && currentGame.phase !== 'finished';
+                return (
+                  <div
+                    key={`base-${color}`}
+                    className={`ludo-base-zone ludo-base--${color}`}
+                    data-active={active}
+                    style={{ gridColumn: `${column} / span 6`, gridRow: `${row} / span 6` }}
+                  >
+                    <div className="ludo-base-heading">
+                      <span className="truncate">{colorName(color, language)}</span>
+                      <span className="text-muted-foreground">{player?.isAI ? 'AI' : isSwahili ? 'Mchezaji' : 'Player'}</span>
+                    </div>
+                    <div className="ludo-base-pieces">
+                      {currentGame.tokens[playerIndex].map((progress, tokenIndex) => progress === -1
+                        ? pieceButton({ playerIndex, tokenIndex, color, progress }, `yard-${color}-${tokenIndex}`, true)
+                        : <span key={`empty-${color}-${tokenIndex}`} aria-hidden="true" />)}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {Array.from(boardSquares.entries()).map(([key, square]) => {
+                const [xString, yString] = key.split(':');
+                const x = Number(xString);
+                const y = Number(yString);
+                const occupants = piecesAt(x, y);
+                const safe = square.safe;
+                const isStart = square.color !== undefined;
+                return (
+                  <div
+                    key={`square-${key}`}
+                    className={`ludo-square ${safe ? 'ludo-square--safe' : ''} ${square.type === 'lane' ? `ludo-lane--${square.color}` : ''} ${isStart ? `ludo-square--start-${square.color}` : ''}`}
+                    style={{ gridColumn: x + 1, gridRow: y + 1 }}
+                    aria-label={safe ? (isSwahili ? 'Kisanduku salama' : 'Safe square') : undefined}
+                  >
+                    {occupants.length > 0 && (
+                      <span className="ludo-piece-cluster">
+                        {occupants.map((piece) => pieceButton(piece, `track-${piece.playerIndex}-${piece.tokenIndex}`))}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+
+              <div className="ludo-center" style={{ gridColumn: '7 / span 3', gridRow: '7 / span 3' }} aria-hidden="true">
+                <span className="font-display text-[0.7rem] font-bold tracking-wide">BONGO<br />LUDO</span>
+              </div>
+              {piecesAt(7, 7).map((piece) => (
+                <span className="ludo-piece-cluster" key={`finish-${piece.playerIndex}-${piece.tokenIndex}`} style={{ gridColumn: '7 / span 3', gridRow: '7 / span 3' }}>
+                  {pieceButton(piece, `finish-${piece.playerIndex}-${piece.tokenIndex}`)}
+                </span>
+              ))}
+            </div>
+
+            <div className="mx-auto mt-3 flex max-w-[740px] items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                {(['classic', 'midnight', 'carnival'] as const).map((item) => (
+                  <button
+                    type="button"
+                    key={item}
+                    className="ludo-theme-button rounded px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
+                    aria-pressed={theme === item}
+                    onClick={() => setTheme(item)}
+                  >
+                    {item === 'classic' ? t('ludo_theme_classic') : item === 'midnight' ? t('ludo_theme_night') : t('ludo_theme_carnival')}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[10px] text-muted-foreground">{isSwahili ? 'Alama = kisanduku salama' : 'Outlined stars = safe squares'}</p>
+            </div>
+          </section>
+
+          <aside className="space-y-5">
+            <section className="border-y border-border/70 py-4" aria-live="polite">
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium uppercase text-muted-foreground">{isSwahili ? 'Sasa ni zamu ya' : 'Now playing the turn'}</p>
+                  <h2 className={`mt-1 truncate font-display text-2xl font-semibold ${activeColor ? `text-ludo-${activeColor}` : ''}`}>{turnText}</h2>
+                </div>
+                <div className="ludo-die shrink-0" data-rolling={rolling} aria-label={currentGame.lastRoll ? `Last roll: ${currentGame.lastRoll}` : 'Dice'}>
+                  {(DIE_PIPS[currentGame.lastRoll ?? 1] ?? []).map((position) => <i key={position} style={{ gridArea: `${Math.floor(position / 3) + 1} / ${position % 3 + 1}` }} />)}
+                </div>
+              </div>
+              <p className="mt-3 min-h-5 text-sm text-muted-foreground" aria-live="polite">{currentGame.notice || (currentGame.phase === 'move' ? t('ludo_select_token') : '')}</p>
+
+              {currentGame.winner !== null ? (
+                <div className="mt-4 flex items-center justify-between gap-3 rounded-md bg-primary/10 p-3">
+                  <span className="flex items-center gap-2 text-sm font-semibold"><Crown className="h-4 w-4 text-primary" />{turnText}</span>
+                  <Button size="sm" className="gap-2" onClick={() => startGame(currentGame.mode)}><RotateCcw className="h-3.5 w-3.5" />{t('ludo_new_game')}</Button>
+                </div>
+              ) : currentPlayer?.isAI ? (
+                <Button className="mt-3 w-full" disabled><Sparkles className="mr-2 h-4 w-4 animate-pulse" />{t('ludo_waiting')}</Button>
+              ) : currentGame.phase === 'roll' ? (
+                <Button className="mt-3 w-full gap-2" onClick={() => rollFor(currentGame)} disabled={rolling || !!moving}>
+                  {rolling ? <Dice6 className="h-4 w-4 animate-spin" /> : <Dice5 className="h-4 w-4" />}
+                  {currentGame.lastRoll === 6 || (currentGame.consecutiveSixes > 0 && currentGame.notice.includes('again')) ? t('ludo_roll_again') : t('ludo_roll')}
+                </Button>
+              ) : (
+                <p className="mt-3 rounded-md bg-primary/5 px-3 py-2 text-center text-sm font-medium text-primary">{t('ludo_select_token')}</p>
+              )}
+            </section>
+
+            <section aria-label={isSwahili ? 'Wachezaji' : 'Players'}>
+              <h2 className="mb-3 text-xs font-medium uppercase text-muted-foreground">{isSwahili ? 'Wachezaji' : 'Players'}</h2>
+              <ol className="divide-y divide-border/60">
+                {currentGame.players.map((player, index) => {
+                  const homeCount = currentGame.tokens[index].filter((progress) => progress === FINISH_PROGRESS).length;
+                  const yardCount = currentGame.tokens[index].filter((progress) => progress === -1).length;
+                  return (
+                    <li key={player.color} className={`flex items-center gap-3 py-3 ${index === currentGame.turn ? 'opacity-100' : 'opacity-65'}`}>
+                      <span className={`h-3 w-3 shrink-0 rounded-full bg-ludo-${player.color}`} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium">{colorName(player.color, language)} <span className="font-normal text-muted-foreground">· {player.isAI ? 'AI' : isSwahili ? 'Mchezaji' : 'Player'}</span></span>
+                        <span className="text-[11px] text-muted-foreground">{homeCount}/4 {isSwahili ? 'nyumbani' : 'home'} · {yardCount} {isSwahili ? 'msingi' : 'in base'}</span>
+                      </span>
+                      {index === currentGame.turn && <span className="h-2 w-2 rounded-full bg-primary" aria-label={isSwahili ? 'Zamu ya sasa' : 'Current turn'} />}
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+
+            <section className="border-t border-border/70 pt-4 text-xs leading-5 text-muted-foreground">
+              <p className="font-medium text-foreground">{currentGame.mode === 'ai' ? t('ludo_vs_ai') : t('ludo_pass_play')}</p>
+              <p className="mt-1">{isSwahili ? 'Vidhibiti vya muziki vinaendelea kufanya kazi chini ya skrini. Sauti za mchezo zinaweza kuzimwa tofauti.' : 'Your music keeps playing in the persistent player. Game sounds have their own mute control.'}</p>
+            </section>
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default Ludo;
