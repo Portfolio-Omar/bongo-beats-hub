@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Crown, Dice5, Dice6, HelpCircle, Home, Medal, RotateCcw, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, Crown, Dice5, Dice6, HelpCircle, Medal, RotateCcw, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/context/LanguageContext';
 import {
@@ -29,6 +29,13 @@ const COLOR_NAMES: Record<PlayerColor, { en: string; sw: string }> = {
   yellow: { en: 'Gold', sw: 'Dhahabu' },
   green: { en: 'Jade', sw: 'Jade' },
   blue: { en: 'Sapphire', sw: 'Yakuti' },
+};
+
+const COLOR_TEXT: Record<PlayerColor, string> = {
+  red: 'text-ludo-red', yellow: 'text-ludo-yellow', green: 'text-ludo-green', blue: 'text-ludo-blue',
+};
+const COLOR_DOT: Record<PlayerColor, string> = {
+  red: 'bg-ludo-red', yellow: 'bg-ludo-yellow', green: 'bg-ludo-green', blue: 'bg-ludo-blue',
 };
 
 const BASE_GRID: Record<PlayerColor, { column: number; row: number }> = {
@@ -65,7 +72,6 @@ const Ludo: React.FC = () => {
   const audioContextRef = useRef<AudioContext | null>(null);
   const animationTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const aiTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [displayTime, setDisplayTime] = useState(0);
 
   const pieceColors = useMemo(() => new Map(PLAYER_COLORS.map((color, playerIndex) => [color, playerIndex])), []);
   const currentGame = game;
@@ -115,7 +121,6 @@ const Ludo: React.FC = () => {
     animationTimersRef.current = [];
     setMoving(null);
     setRolling(false);
-    setDisplayTime(0);
     setGame(createLudoGame(mode));
     setSeed((value) => value + 1);
   };
@@ -143,7 +148,6 @@ const Ludo: React.FC = () => {
     const tick = (step: number) => {
       const progress = path[step];
       setMoving({ player: playerIndex, token: tokenIndex, progress });
-      setDisplayTime((value) => value + 1);
       if (step < path.length - 1) {
         const timer = setTimeout(() => tick(step + 1), 105);
         animationTimersRef.current.push(timer);
@@ -215,17 +219,19 @@ const Ludo: React.FC = () => {
       && !moving;
     const isMoving = moving?.player === piece.playerIndex && moving.token === piece.tokenIndex;
     return (
-      <button
+      <Button
         key={key}
         type="button"
+        variant="ghost"
+        size="icon"
         disabled={!canMove}
         aria-label={`${colorName(piece.color, language)} token ${piece.tokenIndex + 1}${canMove ? ', movable' : ''}`}
         aria-pressed={canMove}
         onClick={() => currentGame && animateMove(currentGame, piece.tokenIndex)}
-        className={`ludo-piece ludo-piece--${piece.color} ${isMoving ? 'scale-125' : ''}`}
+        className={`ludo-piece ludo-piece--${piece.color} p-0 ${isMoving ? 'scale-125' : ''}`}
       >
         <span className="text-[0.48rem] font-bold leading-none">{yard ? piece.tokenIndex + 1 : ''}</span>
-      </button>
+      </Button>
     );
   };
 
@@ -309,16 +315,16 @@ const Ludo: React.FC = () => {
             <div className="relative mt-8 flex items-center gap-2 text-xs text-muted-foreground"><span className="h-2 w-2 rounded-full bg-primary" />Four players · Four tokens each · No online play</div>
           </div>
           <div className="flex flex-col justify-center divide-y divide-border">
-            <button type="button" className="group flex w-full items-center gap-4 p-6 text-left transition-colors hover:bg-accent/50 sm:px-8 sm:py-7" onClick={() => startGame('ai')}>
+            <Button type="button" variant="ghost" className="group h-auto w-full justify-start gap-4 whitespace-normal rounded-none p-6 text-left transition-colors hover:bg-accent/50 sm:px-8 sm:py-7" onClick={() => startGame('ai')}>
               <span className="grid h-12 w-12 shrink-0 place-items-center rounded-lg border border-border bg-background text-primary transition-transform group-hover:scale-105"><Sparkles className="h-5 w-5" /></span>
               <span className="min-w-0 flex-1"><span className="block font-semibold">{t('ludo_vs_ai')}</span><span className="mt-1 block text-sm text-muted-foreground">{t('ludo_vs_ai_desc')}</span></span>
               <ArrowLeft className="h-4 w-4 rotate-180 text-muted-foreground transition-transform group-hover:translate-x-1" />
-            </button>
-            <button type="button" className="group flex w-full items-center gap-4 p-6 text-left transition-colors hover:bg-accent/50 sm:px-8 sm:py-7" onClick={() => startGame('pass-and-play')}>
+            </Button>
+            <Button type="button" variant="ghost" className="group h-auto w-full justify-start gap-4 whitespace-normal rounded-none p-6 text-left transition-colors hover:bg-accent/50 sm:px-8 sm:py-7" onClick={() => startGame('pass-and-play')}>
               <span className="grid h-12 w-12 shrink-0 place-items-center rounded-lg border border-border bg-background text-primary transition-transform group-hover:scale-105"><Medal className="h-5 w-5" /></span>
               <span className="min-w-0 flex-1"><span className="block font-semibold">{t('ludo_pass_play')}</span><span className="mt-1 block text-sm text-muted-foreground">{t('ludo_pass_play_desc')}</span></span>
               <ArrowLeft className="h-4 w-4 rotate-180 text-muted-foreground transition-transform group-hover:translate-x-1" />
-            </button>
+            </Button>
           </div>
         </section>
       ) : (
@@ -391,15 +397,17 @@ const Ludo: React.FC = () => {
             <div className="mx-auto mt-3 flex max-w-[740px] items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 {(['classic', 'midnight', 'carnival'] as const).map((item) => (
-                  <button
+                  <Button
                     type="button"
                     key={item}
-                    className="ludo-theme-button rounded px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
+                    variant="ghost"
+                    size="sm"
+                    className="ludo-theme-button h-auto rounded px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
                     aria-pressed={theme === item}
                     onClick={() => setTheme(item)}
                   >
                     {item === 'classic' ? t('ludo_theme_classic') : item === 'midnight' ? t('ludo_theme_night') : t('ludo_theme_carnival')}
-                  </button>
+                  </Button>
                 ))}
               </div>
               <p className="text-[10px] text-muted-foreground">{isSwahili ? 'Alama = kisanduku salama' : 'Outlined stars = safe squares'}</p>
@@ -411,7 +419,7 @@ const Ludo: React.FC = () => {
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
                   <p className="text-xs font-medium uppercase text-muted-foreground">{isSwahili ? 'Sasa ni zamu ya' : 'Now playing the turn'}</p>
-                  <h2 className={`mt-1 truncate font-display text-2xl font-semibold ${activeColor ? `text-ludo-${activeColor}` : ''}`}>{turnText}</h2>
+                  <h2 className={`mt-1 truncate font-display text-2xl font-semibold ${activeColor ? COLOR_TEXT[activeColor] : ''}`}>{turnText}</h2>
                 </div>
                 <div className="ludo-die shrink-0" data-rolling={rolling} aria-label={currentGame.lastRoll ? `Last roll: ${currentGame.lastRoll}` : 'Dice'}>
                   {(DIE_PIPS[currentGame.lastRoll ?? 1] ?? []).map((position) => <i key={position} style={{ gridArea: `${Math.floor(position / 3) + 1} / ${position % 3 + 1}` }} />)}
@@ -444,7 +452,7 @@ const Ludo: React.FC = () => {
                   const yardCount = currentGame.tokens[index].filter((progress) => progress === -1).length;
                   return (
                     <li key={player.color} className={`flex items-center gap-3 py-3 ${index === currentGame.turn ? 'opacity-100' : 'opacity-65'}`}>
-                      <span className={`h-3 w-3 shrink-0 rounded-full bg-ludo-${player.color}`} />
+                      <span className={`h-3 w-3 shrink-0 rounded-full ${COLOR_DOT[player.color]}`} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">{colorName(player.color, language)} <span className="font-normal text-muted-foreground">· {player.isAI ? 'AI' : isSwahili ? 'Mchezaji' : 'Player'}</span></span>
                         <span className="text-[11px] text-muted-foreground">{homeCount}/4 {isSwahili ? 'nyumbani' : 'home'} · {yardCount} {isSwahili ? 'msingi' : 'in base'}</span>

@@ -57,6 +57,12 @@ export default {
 					DEFAULT: 'hsl(var(--gold))',
 					foreground: 'hsl(var(--gold-foreground))'
 				},
+				ludo: {
+					red: 'hsl(var(--ludo-red))',
+					yellow: 'hsl(var(--ludo-yellow))',
+					green: 'hsl(var(--ludo-green))',
+					blue: 'hsl(var(--ludo-blue))'
+				},
 				sidebar: {
 					DEFAULT: 'hsl(var(--sidebar-background))',
 					foreground: 'hsl(var(--sidebar-foreground))',
