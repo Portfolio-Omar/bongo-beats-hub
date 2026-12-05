@@ -25,7 +25,10 @@ describe('Ludo rules', () => {
     const six = rollLudoDie(start, 6);
     expect(six.phase).toBe('move');
     expect(getLegalTokenIndices(six)).toEqual([0, 1, 2, 3]);
-    expect(moveLudoToken(six, 0).state.tokens[0][0]).toBe(0);
+    const entered = moveLudoToken(six, 0);
+    expect(entered.state.tokens[0][0]).toBe(0);
+    expect(entered.state.turn).toBe(0);
+    expect(entered.extraTurn).toBe(true);
   });
 
   test('a third consecutive six forfeits that roll and passes the turn', () => {

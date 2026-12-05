@@ -312,7 +312,7 @@ const Ludo: React.FC = () => {
               <h2 className="max-w-md font-display text-3xl font-semibold leading-tight sm:text-4xl">{isSwahili ? 'Meza iko tayari.' : 'The board is set.'}</h2>
               <p className="mt-3 max-w-md text-sm leading-6 text-muted-foreground">{t('ludo_first_to_home')}</p>
             </div>
-            <div className="relative mt-8 flex items-center gap-2 text-xs text-muted-foreground"><span className="h-2 w-2 rounded-full bg-primary" />Four players · Four tokens each · No online play</div>
+            <div className="relative mt-8 flex items-center gap-2 text-xs text-muted-foreground"><span className="h-2 w-2 rounded-full bg-primary" />Four players · Four tokens each</div>
           </div>
           <div className="flex flex-col justify-center divide-y divide-border">
             <Button type="button" variant="ghost" className="group h-auto w-full justify-start gap-4 whitespace-normal rounded-none p-6 text-left transition-colors hover:bg-accent/50 sm:px-8 sm:py-7" onClick={() => startGame('ai')}>
@@ -413,7 +413,7 @@ const Ludo: React.FC = () => {
                   </Button>
                 ))}
               </div>
-              <p className="text-[10px] text-muted-foreground">{isSwahili ? 'Miduara = visanduku salama' : 'Outlined rings = safe squares'}</p>
+              <p className="hidden text-[10px] text-muted-foreground sm:block">{isSwahili ? 'Miduara = visanduku salama' : 'Outlined rings = safe squares'}</p>
             </div>
           </section>
 
@@ -467,10 +467,6 @@ const Ludo: React.FC = () => {
               </ol>
             </section>
 
-            <section className="border-t border-border/70 pt-4 text-xs leading-5 text-muted-foreground">
-              <p className="font-medium text-foreground">{currentGame.mode === 'ai' ? t('ludo_vs_ai') : t('ludo_pass_play')}</p>
-              <p className="mt-1">{isSwahili ? 'Vidhibiti vya muziki vinaendelea kufanya kazi chini ya skrini. Sauti za mchezo zinaweza kuzimwa tofauti.' : 'Your music keeps playing in the persistent player. Game sounds have their own mute control.'}</p>
-            </section>
           </aside>
         </div>
       )}
