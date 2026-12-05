@@ -353,9 +353,12 @@ const Ludo: React.FC = () => {
                       <span className="text-muted-foreground">{player?.isAI ? 'AI' : isSwahili ? 'Mchezaji' : 'Player'}</span>
                     </div>
                     <div className="ludo-base-pieces">
-                      {currentGame.tokens[playerIndex].map((progress, tokenIndex) => progress === -1
+                      {currentGame.tokens[playerIndex].map((storedProgress, tokenIndex) => {
+                        const progress = moving?.player === playerIndex && moving.token === tokenIndex ? moving.progress : storedProgress;
+                        return progress === -1
                         ? pieceButton({ playerIndex, tokenIndex, color, progress }, `yard-${color}-${tokenIndex}`, true)
-                        : <span key={`empty-${color}-${tokenIndex}`} aria-hidden="true" />)}
+                        : <span key={`empty-${color}-${tokenIndex}`} aria-hidden="true" />;
+                      })}
                     </div>
                   </div>
                 );
@@ -410,7 +413,7 @@ const Ludo: React.FC = () => {
                   </Button>
                 ))}
               </div>
-              <p className="text-[10px] text-muted-foreground">{isSwahili ? 'Alama = kisanduku salama' : 'Outlined stars = safe squares'}</p>
+              <p className="text-[10px] text-muted-foreground">{isSwahili ? 'Miduara = visanduku salama' : 'Outlined rings = safe squares'}</p>
             </div>
           </section>
 

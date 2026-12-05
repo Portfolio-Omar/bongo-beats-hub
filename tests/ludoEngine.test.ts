@@ -38,7 +38,7 @@ describe('Ludo rules', () => {
   });
 
   test('captures an opponent on an unsafe square and grants another roll', () => {
-    const tokens = [[0, -1, -1, -1], [-1, -1, -1, -1], [15, -1, -1, -1], [-1, -1, -1, -1]];
+    const tokens = [[0, -1, -1, -1], [-1, -1, -1, -1], [28, -1, -1, -1], [-1, -1, -1, -1]];
     const result = moveLudoToken(stateForMove(tokens, 2), 0);
     expect(result.captured).toBe(1);
     expect(result.state.tokens[2][0]).toBe(-1);
@@ -64,7 +64,7 @@ describe('Ludo rules', () => {
   });
 
   test('the AI chooses a capture over an ordinary advance', () => {
-    const tokens = [[0, 10, -1, -1], [-1, -1, -1, -1], [15, -1, -1, -1], [-1, -1, -1, -1]];
+    const tokens = [[0, 10, -1, -1], [-1, -1, -1, -1], [28, -1, -1, -1], [-1, -1, -1, -1]];
     const state = stateForMove(tokens, 2);
     expect(chooseExpertMove(state, () => 0)).toBe(0);
   });
