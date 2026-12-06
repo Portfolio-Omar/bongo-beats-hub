@@ -19,6 +19,16 @@ function stateForMove(tokens: number[][], roll: number, turn = 0): LudoState {
 }
 
 describe('Ludo rules', () => {
+  test('both modes use four players with four tokens each, and AI mode has three opponents', () => {
+    const aiGame = createLudoGame('ai');
+    const passAndPlay = createLudoGame('pass-and-play');
+    expect(aiGame.players).toHaveLength(4);
+    expect(aiGame.tokens).toHaveLength(4);
+    expect(aiGame.tokens.every((tokens) => tokens.length === 4)).toBe(true);
+    expect(aiGame.players.filter((player) => player.isAI)).toHaveLength(3);
+    expect(passAndPlay.players.every((player) => !player.isAI)).toBe(true);
+  });
+
   test('a six is required to leave the yard', () => {
     const start = createLudoGame('pass-and-play');
     expect(rollLudoDie(start, 5).turn).toBe(1);

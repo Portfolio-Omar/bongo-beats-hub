@@ -225,7 +225,7 @@ const Ludo: React.FC = () => {
         variant="ghost"
         size="icon"
         disabled={!canMove}
-        aria-label={`${colorName(piece.color, language)} token ${piece.tokenIndex + 1}${canMove ? ', movable' : ''}`}
+        aria-label={`${colorName(piece.color, language)} ${t('ludo_token')} ${piece.tokenIndex + 1}${canMove ? `, ${t('ludo_movable')}` : ''}`}
         aria-pressed={canMove}
         onClick={() => currentGame && animateMove(currentGame, piece.tokenIndex)}
         className={`ludo-piece ludo-piece--${piece.color} p-0 ${isMoving ? 'scale-125' : ''}`}
@@ -266,7 +266,7 @@ const Ludo: React.FC = () => {
         <Button asChild variant="ghost" size="sm" className="-ml-2 gap-2">
           <Link to="/"><ArrowLeft className="h-4 w-4" />{t('home')}</Link>
         </Button>
-        <div className="flex items-center gap-1" aria-label="Game settings">
+        <div className="flex items-center gap-1" aria-label={t('ludo_game_settings')}>
           <Button variant="ghost" size="icon" aria-label={soundEnabled ? t('ludo_sound_on') : t('ludo_sound_off')} title={soundEnabled ? t('ludo_sound_on') : t('ludo_sound_off')} onClick={soundToggle}>
             {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
           </Button>
@@ -299,6 +299,7 @@ const Ludo: React.FC = () => {
             <p>{isSwahili ? 'Pata sita ili kuingiza kete uwanjani; sita hukupa zamu nyingine.' : 'Roll a six to leave base; each six gives another roll.'}</p>
             <p>{isSwahili ? 'Ukifika kwenye kete ya mpinzani kwenye kisanduku kisicho salama, irudishe nyumbani.' : 'Land on an opponent off a safe square to send them back to base.'}</p>
             <p>{isSwahili ? 'Maliza kwa idadi kamili; sita tatu mfululizo humaliza zamu.' : 'Finish with an exact roll; three sixes in a row end the turn.'}</p>
+            <p>{t('ludo_capture_extra')}</p>
           </div>
         </section>
       )}
@@ -312,7 +313,7 @@ const Ludo: React.FC = () => {
               <h2 className="max-w-md font-display text-3xl font-semibold leading-tight sm:text-4xl">{isSwahili ? 'Meza iko tayari.' : 'The board is set.'}</h2>
               <p className="mt-3 max-w-md text-sm leading-6 text-muted-foreground">{t('ludo_first_to_home')}</p>
             </div>
-            <div className="relative mt-8 flex items-center gap-2 text-xs text-muted-foreground"><span className="h-2 w-2 rounded-full bg-primary" />Four players · Four tokens each</div>
+            <div className="relative mt-8 flex items-center gap-2 text-xs text-muted-foreground"><span className="h-2 w-2 rounded-full bg-primary" />{t('ludo_player_count')}</div>
           </div>
           <div className="flex flex-col justify-center divide-y divide-border">
             <Button type="button" variant="ghost" className="group h-auto w-full justify-start gap-4 whitespace-normal rounded-none p-6 text-left transition-colors hover:bg-accent/50 sm:px-8 sm:py-7" onClick={() => startGame('ai')}>
@@ -335,7 +336,7 @@ const Ludo: React.FC = () => {
                 {Array.from({ length: 22 }, (_, index) => <i key={index} style={{ '--piece': index } as React.CSSProperties} />)}
               </div>
             )}
-            <div className="ludo-board mx-auto" data-ludo-theme={theme} aria-label="Four-player Ludo game board">
+            <div className="ludo-board mx-auto" data-ludo-theme={theme} aria-label={t('ludo_board_label')}>
               {PLAYER_COLORS.map((color) => {
                 const { column, row } = BASE_GRID[color];
                 const playerIndex = pieceColors.get(color) ?? 0;
@@ -421,10 +422,10 @@ const Ludo: React.FC = () => {
             <section className="border-y border-border/70 py-4" aria-live="polite">
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <p className="text-xs font-medium uppercase text-muted-foreground">{isSwahili ? 'Sasa ni zamu ya' : 'Now playing the turn'}</p>
+                  <p className="text-xs font-medium uppercase text-muted-foreground">{t('ludo_current_turn')}</p>
                   <h2 className={`mt-1 truncate font-display text-2xl font-semibold ${activeColor ? COLOR_TEXT[activeColor] : ''}`}>{turnText}</h2>
                 </div>
-                <div className="ludo-die shrink-0" data-rolling={rolling} aria-label={currentGame.lastRoll ? `Last roll: ${currentGame.lastRoll}` : 'Dice'}>
+                <div className="ludo-die shrink-0" data-rolling={rolling} aria-label={currentGame.lastRoll ? `${t('ludo_last_roll')}: ${currentGame.lastRoll}` : t('ludo_dice_label')}>
                   {(DIE_PIPS[currentGame.lastRoll ?? 1] ?? []).map((position) => <i key={position} style={{ gridArea: `${Math.floor(position / 3) + 1} / ${position % 3 + 1}` }} />)}
                 </div>
               </div>
