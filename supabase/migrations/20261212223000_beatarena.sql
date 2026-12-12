@@ -35,6 +35,9 @@ create table if not exists public.arena_votes (
 alter table public.arena_battles enable row level security;
 alter table public.arena_votes enable row level security;
 
+grant select on public.arena_battles to anon, authenticated;
+grant insert, update, delete on public.arena_battles to authenticated;
+
 drop policy if exists "Anyone can view arena battles" on public.arena_battles;
 create policy "Anyone can view arena battles"
   on public.arena_battles for select
