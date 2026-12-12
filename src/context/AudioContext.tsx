@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useRef, useCallback, useEffect } from 'react';
 import { Song } from '@/types/music';
+import { getOfflineAudioBlob } from '@/lib/offline-music';
 import { EQ_PRESETS, EQPreset, AudioFXState } from '@/hooks/useAudioFX';
 
 interface SleepTimerState {
@@ -10,6 +11,7 @@ interface SleepTimerState {
 
 interface AudioContextType {
   currentSong: Song | null;
+  isCurrentSongOffline: boolean;
   isPlaying: boolean;
   playlist: Song[];
   currentTime: number;
@@ -80,6 +82,7 @@ const EQ_BANDS = [60, 170, 310, 600, 1000, 3000, 6000, 12000, 14000, 16000];
 
 export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentSong, setCurrentSong] = useState<Song | null>(null);
+  const [isCurrentSongOffline, setIsCurrentSongOffline] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playlist, setPlaylist] = useState<Song[]>([]);
   const [currentTime, setCurrentTime] = useState(0);
@@ -98,6 +101,8 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [analyserNode, setAnalyserNode] = useState<AnalyserNode | null>(null);
 
   const audioRef = useRef<HTMLAudioElement>(null);
+  const playRequestRef = useRef(0);
+  const offlineObjectUrlRef = useRef<string | null>(null);
   const webAudioCtxRef = useRef<globalThis.AudioContext | null>(null);
   const sourceRef = useRef<MediaElementAudioSourceNode | null>(null);
   const eqFiltersRef = useRef<BiquadFilterNode[]>([]);
@@ -255,67 +260,83 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [crossfadeEnabled, crossfadeDuration]);
 
   // --- Play Song ---
-  const playSong = useCallback((song: Song, newPlaylist?: Song[], startAt?: number) => {
+  const playSong = useCallback(async (song: Song, newPlaylist?: Song[], startAt?: number) => {
+    const requestId = ++playRequestRef.current;
     setCurrentSong(song);
+    setIsPlaying(false);
     if (newPlaylist) setPlaylist(newPlaylist);
 
-    // Track recently played
+    // Track recently played without storing audio data in localStorage.
     try {
-      const key = 'recentlyPlayed';
-      const recent: Song[] = JSON.parse(localStorage.getItem(key) || '[]');
-      const filtered = recent.filter(s => s.id !== song.id);
-      filtered.unshift(song);
-      localStorage.setItem(key, JSON.stringify(filtered.slice(0, 20)));
+      const recent: Song[] = JSON.parse(localStorage.getItem('recentlyPlayed') || '[]');
+      localStorage.setItem('recentlyPlayed', JSON.stringify([song, ...recent.filter(s => s.id !== song.id)].slice(0, 20)));
     } catch {}
-
 
     if (crossfadeTimerRef.current) {
       clearTimeout(crossfadeTimerRef.current);
       crossfadeTimerRef.current = null;
     }
 
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.currentTime = 0;
-      audioRef.current.volume = volume;
-      audioRef.current.src = song.audio_url;
-      audioRef.current.crossOrigin = 'anonymous';
-      audioRef.current.load();
+    const el = audioRef.current;
+    if (!el) return;
+    el.pause();
+    el.currentTime = 0;
 
-      // Resume from a saved position if provided
-      const startFrom = startAt && startAt > 1 ? startAt : 0;
-      if (startFrom > 0) {
-        const onMeta = () => {
-          const el = audioRef.current;
-          if (!el) return;
-          try { el.currentTime = startFrom; } catch {}
-          el.removeEventListener('loadedmetadata', onMeta);
-        };
-        audioRef.current.addEventListener('loadedmetadata', onMeta);
+    // Prefer a real audio Blob saved in IndexedDB. The object URL is recreated
+    // each session because browser object URLs do not survive page reloads.
+    let sourceUrl = song.audio_url;
+    let usingOfflineCopy = false;
+    try {
+      const offlineBlob = await getOfflineAudioBlob(song.id);
+      if (requestId !== playRequestRef.current) return;
+      if (offlineBlob) {
+        if (offlineObjectUrlRef.current) URL.revokeObjectURL(offlineObjectUrlRef.current);
+        offlineObjectUrlRef.current = URL.createObjectURL(offlineBlob);
+        sourceUrl = offlineObjectUrlRef.current;
+        usingOfflineCopy = true;
       }
+    } catch (error) {
+      console.warn('Could not read offline song cache:', error);
+    }
+    if (requestId !== playRequestRef.current) return;
 
-      // Fade in if crossfade enabled
+    setIsCurrentSongOffline(usingOfflineCopy);
+    el.volume = crossfadeEnabled ? 0 : volume;
+    el.removeAttribute('crossorigin');
+    if (!usingOfflineCopy) el.crossOrigin = 'anonymous';
+    el.src = sourceUrl;
+    el.load();
+
+    const startFrom = startAt && startAt > 1 ? startAt : 0;
+    if (startFrom > 0) {
+      const onMeta = () => {
+        if (requestId === playRequestRef.current && audioRef.current) {
+          try { audioRef.current.currentTime = startFrom; } catch {}
+        }
+        el.removeEventListener('loadedmetadata', onMeta);
+      };
+      el.addEventListener('loadedmetadata', onMeta);
+    }
+
+    try {
+      await el.play();
+      if (requestId !== playRequestRef.current) return;
+      setIsPlaying(true);
       if (crossfadeEnabled) {
-        audioRef.current.volume = 0;
         const fadeDur = crossfadeDuration * 1000;
         const fadeStart = Date.now();
-        const targetVol = volume;
         const fadeIn = () => {
-          if (!audioRef.current) return;
-          const elapsed = Date.now() - fadeStart;
-          const progress = Math.min(elapsed / fadeDur, 1);
-          audioRef.current.volume = targetVol * progress;
+          if (!audioRef.current || requestId !== playRequestRef.current) return;
+          const progress = Math.min((Date.now() - fadeStart) / fadeDur, 1);
+          audioRef.current.volume = volume * progress;
           if (progress < 1) requestAnimationFrame(fadeIn);
         };
-        audioRef.current.play().then(() => {
-          setIsPlaying(true);
-          fadeIn();
-        }).catch(e => { console.error('Play error:', e); setIsPlaying(false); });
-      } else {
-        audioRef.current.play().then(() => setIsPlaying(true)).catch(e => {
-          console.error('Play error:', e);
-          setIsPlaying(false);
-        });
+        fadeIn();
+      }
+    } catch (error) {
+      if (requestId === playRequestRef.current) {
+        console.error('Play error:', error);
+        setIsPlaying(false);
       }
     }
   }, [volume, crossfadeEnabled, crossfadeDuration]);
@@ -489,16 +510,17 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, [isRepeating, playlist, playNext, currentSong]);
 
-  // Cleanup sleep timer
+  // Cleanup timers and the temporary object URL used for offline playback.
   useEffect(() => {
     return () => {
       if (sleepIntervalRef.current) clearInterval(sleepIntervalRef.current);
+      if (offlineObjectUrlRef.current) URL.revokeObjectURL(offlineObjectUrlRef.current);
     };
   }, []);
 
   return (
     <AudioCtx.Provider value={{
-      currentSong, isPlaying, playlist, currentTime, duration, volume, isMuted,
+      currentSong, isCurrentSongOffline, isPlaying, playlist, currentTime, duration, volume, isMuted,
       isShuffled, isRepeating, crossfadeEnabled, crossfadeDuration, sleepTimer,
       fxState, analyserNode,
       playSong, togglePlayPause, playNext, playPrevious, setVolume, toggleMute,
