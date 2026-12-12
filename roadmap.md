@@ -8,3 +8,4 @@
 - [x] Build a four-player Ludo game with Vs AI and Pass & Play, capture/safe-square/home rules, three themes, animated dice/tokens, and independent sound controls
 - [x] Add Play Ludo entry points in navigation and the persistent player; confirm playback continues during an AI turn
 - [x] Verify game rules, legal moves, AI move selection, and desktop/mobile board rendering; focused Ludo tests pass
+- [x] Automatically save and restore unfinished Ludo games after leaving or refreshing the page

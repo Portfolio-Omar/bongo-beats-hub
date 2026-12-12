@@ -5,6 +5,7 @@
 - AudioContext exposes explicit `pausePlayback`/`resumePlayback` (not just a toggle) so guest sync can force exact play/pause states. Why: toggle semantics race with synced state.
 - Listen-session chat voice notes upload to the existing `community-uploads` bucket (no dedicated bucket).
 - Ludo rules, local AI, and pass-and-play state stay in a standalone client-side game module; a separate game-sound context keeps effects independent of the persistent music player and leaves online multiplayer for a future update.
+- Ludo game state and board theme are saved in versioned browser storage so interrupted local games resume without requiring an account.
 
 ## General
 - Admin UI must not use framer-motion (crash prevention).

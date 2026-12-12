@@ -19,8 +19,8 @@ import {
   type LudoState,
   type PlayerColor,
 } from '@/games/ludoEngine';
+import { loadLudoSave, saveLudoGame, type LudoTheme } from '@/games/ludoStorage';
 
-type BoardTheme = 'classic' | 'midnight' | 'carnival';
 type BoardPosition = { x: number; y: number };
 type Piece = { playerIndex: number; tokenIndex: number; color: PlayerColor; progress: number };
 
@@ -62,8 +62,9 @@ function colorName(color: PlayerColor, language: string) {
 const Ludo: React.FC = () => {
   const { t, language } = useLanguage();
   const isSwahili = language === 'sw';
-  const [game, setGame] = useState<LudoState | null>(null);
-  const [theme, setTheme] = useState<BoardTheme>('classic');
+  const [restoredSave] = useState(() => loadLudoSave());
+  const [game, setGame] = useState<LudoState | null>(() => restoredSave?.game ?? null);
+  const [theme, setTheme] = useState<LudoTheme>(() => restoredSave?.theme ?? 'classic');
   const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem('ludo-sound') !== 'off');
   const [rolling, setRolling] = useState(false);
   const [moving, setMoving] = useState<{ player: number; token: number; progress: number } | null>(null);
@@ -72,6 +73,15 @@ const Ludo: React.FC = () => {
   const audioContextRef = useRef<AudioContext | null>(null);
   const animationTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const aiTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (!game) return;
+
+    const save = () => saveLudoGame(game, theme);
+    save();
+    window.addEventListener('pagehide', save);
+    return () => window.removeEventListener('pagehide', save);
+  }, [game, theme]);
 
   const pieceColors = useMemo(() => new Map(PLAYER_COLORS.map((color, playerIndex) => [color, playerIndex])), []);
   const currentGame = game;
@@ -284,6 +294,7 @@ const Ludo: React.FC = () => {
         </div>
         {currentGame && (
           <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">{isSwahili ? 'Imehifadhiwa kiotomatiki' : 'Auto-saved'}</span>
             <span className="text-xs text-muted-foreground">{currentGame.mode === 'ai' ? t('ludo_vs_ai') : t('ludo_pass_play')}</span>
             <Button variant="outline" size="sm" className="gap-2" onClick={() => startGame(currentGame.mode)}>
               <RotateCcw className="h-3.5 w-3.5" />{t('ludo_new_game')}
