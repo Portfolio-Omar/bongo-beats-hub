@@ -286,19 +286,22 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     // each session because browser object URLs do not survive page reloads.
     let sourceUrl = song.audio_url;
     let usingOfflineCopy = false;
+    let offlineBlob: Blob | null = null;
     try {
-      const offlineBlob = await getOfflineAudioBlob(song.id);
-      if (requestId !== playRequestRef.current) return;
-      if (offlineBlob) {
-        if (offlineObjectUrlRef.current) URL.revokeObjectURL(offlineObjectUrlRef.current);
-        offlineObjectUrlRef.current = URL.createObjectURL(offlineBlob);
-        sourceUrl = offlineObjectUrlRef.current;
-        usingOfflineCopy = true;
-      }
+      offlineBlob = await getOfflineAudioBlob(song.id);
     } catch (error) {
       console.warn('Could not read offline song cache:', error);
     }
     if (requestId !== playRequestRef.current) return;
+    if (offlineObjectUrlRef.current) {
+      URL.revokeObjectURL(offlineObjectUrlRef.current);
+      offlineObjectUrlRef.current = null;
+    }
+    if (offlineBlob) {
+      offlineObjectUrlRef.current = URL.createObjectURL(offlineBlob);
+      sourceUrl = offlineObjectUrlRef.current;
+      usingOfflineCopy = true;
+    }
 
     setIsCurrentSongOffline(usingOfflineCopy);
     el.volume = crossfadeEnabled ? 0 : volume;
