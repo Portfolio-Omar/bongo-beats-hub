@@ -74,6 +74,7 @@ describe('Ludo rules', () => {
     expect(result.state.phase).toBe('finished');
     expect(result.state.winner).toBe(0);
     expect(result.state.tokens[0]).toEqual([57, 57, 57, 57]);
+    expect(result.state.notice).toContain('Congratulations');
   });
 
   test('the AI chooses a capture over an ordinary advance', () => {
