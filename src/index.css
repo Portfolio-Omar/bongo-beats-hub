@@ -452,3 +452,113 @@
     .home-page .group:hover, .home-page .home-hero button:hover { transform: none; }
   }
 }
+
+
+/* Ludo Club: premium board, tactile pieces and clear game feedback */
+@layer components {
+  .ludo-board {
+    width: min(100%, 780px);
+    border: 5px solid hsl(var(--ludo-line));
+    border-radius: 1.15rem;
+    background: hsl(var(--ludo-board));
+    box-shadow: 0 24px 70px hsl(var(--foreground) / .18), 0 5px 16px hsl(var(--foreground) / .08);
+    outline: 1px solid hsl(var(--foreground) / .06);
+  }
+  .ludo-board[data-ludo-theme="classic"] {
+    --ludo-board: 42 48% 98%;
+    --ludo-track: 42 25% 92%;
+    --ludo-line: 38 18% 76%;
+  }
+  .ludo-board[data-ludo-theme="midnight"] {
+    --ludo-board: 235 18% 11%;
+    --ludo-track: 235 13% 20%;
+    --ludo-line: 235 10% 34%;
+  }
+  .ludo-board[data-ludo-theme="carnival"] {
+    --ludo-board: 150 24% 96%;
+    --ludo-track: 150 18% 89%;
+    --ludo-line: 150 12% 73%;
+  }
+  .ludo-base-zone {
+    border: 2px solid hsl(var(--ludo-line));
+    border-radius: .75rem;
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / .28), 0 2px 8px hsl(var(--foreground) / .06);
+  }
+  .ludo-base-zone[data-active="true"] {
+    border-color: hsl(var(--primary));
+    box-shadow: inset 0 0 0 2px hsl(var(--primary) / .28), 0 0 0 3px hsl(var(--primary) / .12), 0 8px 22px hsl(var(--foreground) / .10);
+    transform: translateY(-1px);
+  }
+  .ludo-base-pieces {
+    border: 2px solid hsl(var(--ludo-line) / .9);
+    box-shadow: inset 0 2px 7px hsl(var(--foreground) / .08);
+  }
+  .ludo-square {
+    border-color: hsl(var(--ludo-line) / .72);
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / .24);
+  }
+  .ludo-square--safe::before {
+    content: "★";
+    position: absolute;
+    z-index: 0;
+    color: hsl(var(--foreground) / .23);
+    font-size: clamp(.38rem, 1.3vw, .78rem);
+    line-height: 1;
+  }
+  .ludo-square--safe::after { z-index: 1; border-width: 2px; }
+  .ludo-piece {
+    position: relative;
+    z-index: 2;
+    border: 2px solid hsl(0 0% 100% / .94);
+    box-shadow: 0 3px 7px hsl(0 0% 0% / .28), inset 0 2px 3px hsl(0 0% 100% / .42), inset 0 -3px 4px hsl(0 0% 0% / .14);
+    cursor: default;
+    will-change: transform;
+  }
+  .ludo-piece:not(:disabled) {
+    cursor: pointer;
+    outline: 2px solid hsl(var(--primary) / .55);
+    outline-offset: 2px;
+    animation: ludo-token-ready 1.15s ease-in-out infinite;
+  }
+  .ludo-piece--moving {
+    z-index: 12;
+    transform: scale(1.32) translateY(-3px);
+    box-shadow: 0 8px 17px hsl(0 0% 0% / .34), 0 0 0 3px hsl(var(--primary) / .32), inset 0 2px 3px hsl(0 0% 100% / .45);
+    animation: ludo-token-hop 105ms cubic-bezier(.2,.8,.3,1) both;
+  }
+  .ludo-piece-cluster { z-index: 6; }
+  .ludo-die {
+    width: 4rem;
+    border: 2px solid hsl(var(--border));
+    border-radius: .9rem;
+    background: linear-gradient(145deg, hsl(var(--card)), hsl(var(--muted)));
+    box-shadow: 0 8px 20px hsl(var(--foreground) / .14), inset 0 1px 0 hsl(0 0% 100% / .65);
+  }
+  .ludo-die i { box-shadow: 0 1px 2px hsl(var(--foreground) / .22); }
+  .ludo-theme-button {
+    border: 1px solid hsl(var(--border));
+    border-radius: 999px;
+    padding: .4rem .75rem;
+    background: hsl(var(--card) / .72);
+  }
+  .ludo-theme-button[aria-pressed="true"] {
+    border-color: hsl(var(--primary) / .55);
+    background: hsl(var(--primary) / .1);
+    box-shadow: inset 0 0 0 1px hsl(var(--primary) / .2);
+  }
+  @keyframes ludo-token-hop {
+    0% { transform: scale(.92) translateY(0); }
+    55% { transform: scale(1.38) translateY(-7px); }
+    100% { transform: scale(1.28) translateY(-3px); }
+  }
+  @media (max-width: 640px) {
+    .ludo-board { border-width: 3px; border-radius: .7rem; }
+    .ludo-base-zone { border-width: 1px; border-radius: .35rem; }
+    .ludo-piece { border-width: 1px; }
+    .ludo-die { width: 3.45rem; padding: .42rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ludo-piece--moving { animation: none; transform: scale(1.18); }
+    .ludo-base-zone { transition: none; }
+  }
+}
