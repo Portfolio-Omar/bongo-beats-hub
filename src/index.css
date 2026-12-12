@@ -520,12 +520,12 @@
     outline-offset: 2px;
     animation: ludo-token-ready 1.15s ease-in-out infinite;
   }
-  .ludo-piece:not(:disabled).ludo-piece--moving { animation: ludo-token-hop 105ms cubic-bezier(.2,.8,.3,1) both; }
+  .ludo-piece:not(:disabled).ludo-piece--moving { animation: ludo-token-hop 55ms cubic-bezier(.2,.8,.3,1) both; }
   .ludo-piece--moving {
     z-index: 12;
     transform: scale(1.32) translateY(-3px);
     box-shadow: 0 8px 17px hsl(0 0% 0% / .34), 0 0 0 3px hsl(var(--primary) / .32), inset 0 2px 3px hsl(0 0% 100% / .45);
-    animation: ludo-token-hop 105ms cubic-bezier(.2,.8,.3,1) both;
+    animation: ludo-token-hop 55ms cubic-bezier(.2,.8,.3,1) both;
   }
   .ludo-piece-cluster { z-index: 6; }
   .ludo-die {
