@@ -520,6 +520,7 @@
     outline-offset: 2px;
     animation: ludo-token-ready 1.15s ease-in-out infinite;
   }
+  .ludo-piece:not(:disabled).ludo-piece--moving { animation: ludo-token-hop 105ms cubic-bezier(.2,.8,.3,1) both; }
   .ludo-piece--moving {
     z-index: 12;
     transform: scale(1.32) translateY(-3px);
