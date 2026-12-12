@@ -123,9 +123,8 @@ const Index: React.FC = () => {
       <section className="relative min-h-screen flex items-center justify-center overflow-hidden home-hero">
         {heroImages.map((img, i) => (
           <div key={i} className="absolute inset-0 bg-cover bg-center bg-no-repeat transition-opacity duration-[1200ms]"
-            style={{ backgroundImage: `url(${img})`, opacity: i === heroIndex ? 1 : 0 }} />
+            style={{ backgroundImage: `url(${img})`, opacity: i === heroIndex ? 1 : 0, filter: "brightness(1.22) saturate(1.12)" }} />
         ))}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/15 via-transparent to-black/20" />
         
         <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }}
           className="relative text-center px-4 max-w-5xl mx-auto py-20 home-hero-content">
