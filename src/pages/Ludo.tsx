@@ -73,6 +73,7 @@ const Ludo: React.FC = () => {
   const audioContextRef = useRef<AudioContext | null>(null);
   const animationTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const aiTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoMoveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!game) return;
@@ -92,6 +93,7 @@ const Ludo: React.FC = () => {
     return () => {
       animationTimersRef.current.forEach(clearTimeout);
       if (aiTimerRef.current) clearTimeout(aiTimerRef.current);
+      if (autoMoveTimerRef.current) clearTimeout(autoMoveTimerRef.current);
       audioContextRef.current?.close().catch(() => undefined);
     };
   }, []);
@@ -129,6 +131,7 @@ const Ludo: React.FC = () => {
   const startGame = (mode: GameMode) => {
     animationTimersRef.current.forEach(clearTimeout);
     animationTimersRef.current = [];
+    if (autoMoveTimerRef.current) clearTimeout(autoMoveTimerRef.current);
     setMoving(null);
     setRolling(false);
     setGame(createLudoGame(mode));
@@ -176,6 +179,24 @@ const Ludo: React.FC = () => {
     const firstTimer = setTimeout(() => tick(0), 110);
     animationTimersRef.current.push(firstTimer);
   }, [moving, playSound]);
+
+  useEffect(() => {
+    if (!currentGame || currentGame.phase !== 'move' || currentPlayer?.isAI || rolling || moving || currentGame.dieValue === null || currentGame.dieValue > 5) return;
+    const tokensOutsideBase = currentGame.tokens[currentGame.turn]
+      .flatMap((progress, tokenIndex) => progress >= 0 && progress < FINISH_PROGRESS ? [tokenIndex] : []);
+    if (tokensOutsideBase.length !== 1 || !legalTokens.includes(tokensOutsideBase[0])) return;
+
+    const tokenIndex = tokensOutsideBase[0];
+    const autoMoveState = currentGame;
+    autoMoveTimerRef.current = setTimeout(() => {
+      autoMoveTimerRef.current = null;
+      animateMove(autoMoveState, tokenIndex);
+    }, 180);
+    return () => {
+      if (autoMoveTimerRef.current) clearTimeout(autoMoveTimerRef.current);
+      autoMoveTimerRef.current = null;
+    };
+  }, [animateMove, currentGame, currentPlayer, legalTokens, moving, rolling]);
 
   useEffect(() => {
     if (!currentGame || currentGame.phase === 'finished' || !currentPlayer?.isAI || rolling || moving) return;
