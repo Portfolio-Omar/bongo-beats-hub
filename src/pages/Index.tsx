@@ -22,9 +22,15 @@ import logo from '@/assets/logo.png';
 import diamondPlatnumzBg from '@/assets/artist-diamond-platnumz.jpg';
 import alikibaBg from '@/assets/artist-alikiba.jpg';
 
-// Mr. Nice image hosted on Wikimedia Commons; the other artist photos are local assets.
-const mrNiceBg = 'https://commons.wikimedia.org/wiki/Special:FilePath/Lucas_Mkenda.jpg';
-const heroImages = [mrNiceBg, diamondPlatnumzBg, alikibaBg];
+// Additional artist portraits are served from Wikimedia Commons.
+const artistImages = [
+  'https://commons.wikimedia.org/wiki/Special:FilePath/Lucas_Mkenda.jpg', // Mr. Nice
+  diamondPlatnumzBg,
+  alikibaBg,
+  'https://commons.wikimedia.org/wiki/Special:FilePath/Aytanzania1.jpg', // AY
+  'https://commons.wikimedia.org/wiki/Special:FilePath/Judith_Wambura%2C.jpg', // Lady Jaydee
+];
+const heroImages = artistImages;
 
 const Index: React.FC = () => {
   const { playSong } = useAudio();
@@ -114,10 +120,10 @@ const Index: React.FC = () => {
       {/* Hero Section */}
       <section className="relative min-h-screen flex items-center justify-center overflow-hidden home-hero">
         {heroImages.map((img, i) => (
-          <div key={i} className="absolute inset-0 bg-cover bg-center bg-no-repeat transition-opacity duration-[2000ms]"
-            style={{ backgroundImage: `url(${img})`, opacity: i === heroIndex ? 0.35 : 0 }} />
+          <div key={i} className="absolute inset-0 bg-cover bg-center bg-no-repeat transition-opacity duration-[1200ms]"
+            style={{ backgroundImage: `url(${img})`, opacity: i === heroIndex ? 1 : 0 }} />
         ))}
-        <div className="absolute inset-0 bg-gradient-to-b from-background/80 via-background/60 to-background" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/15 via-transparent to-black/20" />
         
         <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }}
           className="relative text-center px-4 max-w-5xl mx-auto py-20 home-hero-content">
