@@ -162,7 +162,7 @@ const Ludo: React.FC = () => {
       const progress = path[step];
       setMoving({ player: playerIndex, token: tokenIndex, progress });
       if (step < path.length - 1) {
-        const timer = setTimeout(() => tick(step + 1), 105);
+        const timer = setTimeout(() => tick(step + 1), 55);
         animationTimersRef.current.push(timer);
         return;
       }
@@ -176,7 +176,7 @@ const Ludo: React.FC = () => {
       else playSound('move');
     };
 
-    const firstTimer = setTimeout(() => tick(0), 110);
+    const firstTimer = setTimeout(() => tick(0), 45);
     animationTimersRef.current.push(firstTimer);
   }, [moving, playSound]);
 
