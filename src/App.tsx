@@ -13,6 +13,7 @@ import ReferralNotifier from "@/components/monetization/ReferralNotifier";
 
 import Index from "./pages/Index";
 import Music from "./pages/Music";
+import BeatArena from "./pages/BeatArena";
 import Player from "./pages/Player";
 import Contact from "./pages/Contact";
 import Admin from "./pages/Admin";
@@ -68,6 +69,7 @@ const App = () => (
                     <Routes>
                       <Route path="/" element={<Index />} />
                       <Route path="/music" element={<Music />} />
+                      <Route path="/beatarena" element={<BeatArena />} />
                       <Route path="/contact" element={<Contact />} />
                       <Route path="/feedback" element={<Feedback />} />
                       <Route path="/favorites" element={<Favorites />} />
