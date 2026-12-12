@@ -32,19 +32,19 @@ const Navbar: React.FC = () => {
   return (
     <header className="fixed top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <nav className="container mx-auto px-4">
-        <div className="flex h-14 items-center justify-between">
-          <Link to="/" className="flex items-center gap-2">
+        <div className="flex min-h-14 items-center gap-3 py-2">
+          <Link to="/" className="flex shrink-0 items-center gap-2">
             <img src={logo} alt="Bongo Old Skool" className="h-9 w-9 rounded-full object-cover" />
             <span className="font-heading font-bold text-lg hidden sm:block bg-gradient-to-r from-gold to-yellow-600 bg-clip-text text-transparent">
               Bongo Old Skool
             </span>
           </Link>
 
-          <div className="hidden md:flex items-center gap-1">
+          <div className="hidden xl:flex flex-1 min-w-0 items-center justify-center gap-0.5">
             {navItems.map((item: any) => (
               <Link key={item.path} to={item.path}>
                 <Button variant="ghost" size="sm"
-                  className={cn("gap-2 transition-all relative", location.pathname === item.path && "bg-primary/10 text-primary")}>
+                  className={cn("gap-1 px-2 text-xs whitespace-nowrap transition-all relative", location.pathname === item.path && "bg-primary/10 text-primary")}>
                   {item.icon}{item.name}
                   {item.badge ? (
                     <Badge className="ml-1 h-4 min-w-[16px] px-1 text-[10px] bg-red-500 text-white border-0">
@@ -56,9 +56,9 @@ const Navbar: React.FC = () => {
             ))}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1">
             {isAuthenticated && <NotificationBell />}
-            {isAuthenticated && <GamificationWidget compact />}
+            {isAuthenticated && <div className="hidden 2xl:block"><GamificationWidget compact /></div>}
             <Button variant="ghost" size="icon" onClick={() => setLanguage(language === 'en' ? 'sw' : 'en')} 
               className="rounded-full h-9 w-9" title={language === 'en' ? 'Switch to Swahili' : 'Switch to English'}>
               <Globe className="h-4 w-4" />
@@ -68,7 +68,7 @@ const Navbar: React.FC = () => {
             </Button>
 
             {isAuthenticated ? (
-              <div className="hidden md:flex items-center gap-1">
+              <div className="hidden xl:flex items-center gap-1">
                 <Link to="/profile">
                   <Button variant="ghost" size="icon" className="rounded-full h-9 w-9"><User className="h-4 w-4" /></Button>
                 </Link>
@@ -83,7 +83,7 @@ const Navbar: React.FC = () => {
                 </Button>
               </div>
             ) : (
-              <div className="hidden md:flex items-center gap-2">
+              <div className="hidden xl:flex items-center gap-2">
                 <Link to="/auth">
                   <Button variant="outline" size="sm" className="gap-2 border-gold/50 hover:bg-gold/10">
                     <LogIn className="h-4 w-4" />Sign In
@@ -93,7 +93,7 @@ const Navbar: React.FC = () => {
             )}
 
             <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-              <SheetTrigger asChild className="md:hidden">
+              <SheetTrigger asChild className="xl:hidden">
                 <Button variant="ghost" size="icon" className="rounded-full h-9 w-9"><Menu className="h-5 w-5" /></Button>
               </SheetTrigger>
               <SheetContent side="right" className="w-72 p-0">
