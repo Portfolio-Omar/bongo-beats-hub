@@ -19,11 +19,12 @@ import { useAudio } from '@/context/AudioContext';
 import { supabase } from '@/integrations/supabase/client';
 import { Song } from '@/types/music';
 import logo from '@/assets/logo.png';
-import heroBg1 from '@/assets/hero-bg-1.jpg';
-import heroBg2 from '@/assets/hero-bg-2.jpg';
-import heroBg3 from '@/assets/hero-bg-3.jpg';
+import diamondPlatnumzBg from '@/assets/artist-diamond-platnumz.jpg';
+import alikibaBg from '@/assets/artist-alikiba.jpg';
 
-const heroImages = [heroBg1, heroBg2, heroBg3];
+// Mr. Nice image hosted on Wikimedia Commons; the other artist photos are local assets.
+const mrNiceBg = 'https://commons.wikimedia.org/wiki/Special:FilePath/Lucas_Mkenda.jpg';
+const heroImages = [mrNiceBg, diamondPlatnumzBg, alikibaBg];
 
 const Index: React.FC = () => {
   const { playSong } = useAudio();
