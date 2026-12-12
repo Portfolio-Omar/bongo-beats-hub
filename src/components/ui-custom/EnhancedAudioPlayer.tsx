@@ -8,7 +8,7 @@ import { Slider } from '@/components/ui/slider';
 import { 
   Play, Pause, SkipBack, SkipForward, Volume2, VolumeX, 
   Repeat, Shuffle, Heart, ChevronUp, Disc, SlidersHorizontal,
-  Timer, TimerOff
+  Timer, TimerOff, WifiOff
 } from 'lucide-react';
 import { Dice5 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -18,7 +18,7 @@ import AudioFXPanel from './AudioFXPanel';
 
 const EnhancedAudioPlayer: React.FC = () => {
   const {
-    currentSong, isPlaying, currentTime, duration, volume, isMuted,
+    currentSong, isCurrentSongOffline, isPlaying, currentTime, duration, volume, isMuted,
     isShuffled, isRepeating, togglePlayPause, playNext, playPrevious,
     setVolume, toggleMute, toggleShuffle, toggleRepeat, seekTo,
     sleepTimer, setSleepTimer, cancelSleepTimer,
@@ -139,6 +139,9 @@ const EnhancedAudioPlayer: React.FC = () => {
               <div className="min-w-0 flex-1">
                 <p className="font-medium text-xs sm:text-sm truncate">{currentSong.title}</p>
                 <p className="text-[10px] sm:text-xs text-muted-foreground truncate">{currentSong.artist}</p>
+                {isCurrentSongOffline && (
+                  <span className="inline-flex items-center gap-1 text-[9px] font-semibold text-emerald-500"><WifiOff className="h-2.5 w-2.5" /> OFFLINE</span>
+                )}
                 {sleepTimer.active && (
                   <p className="text-[9px] text-primary font-mono">⏱ {formatSleepTime(sleepTimer.remaining)}</p>
                 )}
