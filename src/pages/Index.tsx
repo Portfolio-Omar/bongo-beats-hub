@@ -109,9 +109,9 @@ const Index: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background home-page">
       {/* Hero Section */}
-      <section className="relative min-h-screen flex items-center justify-center overflow-hidden">
+      <section className="relative min-h-screen flex items-center justify-center overflow-hidden home-hero">
         {heroImages.map((img, i) => (
           <div key={i} className="absolute inset-0 bg-cover bg-center bg-no-repeat transition-opacity duration-[2000ms]"
             style={{ backgroundImage: `url(${img})`, opacity: i === heroIndex ? 0.35 : 0 }} />
@@ -119,7 +119,7 @@ const Index: React.FC = () => {
         <div className="absolute inset-0 bg-gradient-to-b from-background/80 via-background/60 to-background" />
         
         <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }}
-          className="relative text-center px-4 max-w-5xl mx-auto py-20">
+          className="relative text-center px-4 max-w-5xl mx-auto py-20 home-hero-content">
           
           <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ duration: 0.6, type: "spring" }}
             className="flex justify-center mb-8">
