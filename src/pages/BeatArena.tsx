@@ -23,6 +23,7 @@ type Battle = {
 };
 
 const TOKEN_KEY = 'bongo-beatarena-voter-v1';
+let fallbackVoterToken: string | null = null;
 function getVoterToken() {
   try {
     let token = localStorage.getItem(TOKEN_KEY);
@@ -37,7 +38,14 @@ function getVoterToken() {
     }
     return token;
   } catch {
-    return 'session-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    try {
+      let token = sessionStorage.getItem(TOKEN_KEY);
+      if (!token) { token = 'session-' + Math.random().toString(36).slice(2) + Date.now().toString(36); sessionStorage.setItem(TOKEN_KEY, token); }
+      return token;
+    } catch {
+      fallbackVoterToken ||= 'session-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      return fallbackVoterToken;
+    }
   }
 }
 function isClosed(battle: Battle) {
@@ -124,7 +132,8 @@ const BeatArena: React.FC = () => {
       });
       if (error) throw error;
       if (data?.already_voted) {
-        setMyVotes(prev => ({ ...prev, [battle.id]: side }));
+        const originalSide = (data.voted_side === 'right' ? 'right' : 'left') as Side;
+        setMyVotes(prev => ({ ...prev, [battle.id]: originalSide }));
         toast.error('A vote from this browser has already been recorded.');
         return;
       }
