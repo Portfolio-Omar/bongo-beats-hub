@@ -22,12 +22,14 @@ import logo from '@/assets/logo.png';
 import diamondPlatnumzBg from '@/assets/artist-diamond-platnumz.jpg';
 import alikibaBg from '@/assets/artist-alikiba.jpg';
 
-// Additional artist portraits are served from Wikimedia Commons.
+// Artist portraits used in the homepage hero slideshow.
 const artistImages = [
-  'https://commons.wikimedia.org/wiki/Special:FilePath/Lucas_Mkenda.jpg', // Mr. Nice
+  'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/3b/53/22/3b5322f7-4bdd-6531-d3ca-403a95912eb8/198999613797.jpg/1200x630bb.jpg', // Mr. Nice
   diamondPlatnumzBg,
   alikibaBg,
-  'https://commons.wikimedia.org/wiki/Special:FilePath/Aytanzania1.jpg', // AY
+  'https://www.mwananchi.co.tz/resource/image/2992178/landscape_ratio3x2/1620/1080/debd1e2943f0084458a4267da7a9ac52/rh/pic-nature.jpg', // Juma Nature
+  'https://i.scdn.co/image/ab6761610000e5ebdf7bdee8da8ab703c4d2713e', // Jose Chameleone
+  'https://www.thecitizen.co.tz/resource/image/3844352/portrait_ratio1x1/1600/1600/c469212801d752cb60f514384eda0ba7/GD/prof-jay.jpg', // Professor Jay
   'https://commons.wikimedia.org/wiki/Special:FilePath/Judith_Wambura%2C.jpg', // Lady Jaydee
 ];
 const heroImages = artistImages;
