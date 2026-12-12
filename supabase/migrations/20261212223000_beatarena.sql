@@ -74,6 +74,7 @@ as $$
 declare
   v_battle public.arena_battles%rowtype;
   v_vote_id uuid;
+  v_existing_side text;
 begin
   if p_side not in ('left', 'right') then
     raise exception 'Invalid battle selection';
@@ -100,7 +101,9 @@ begin
   returning id into v_vote_id;
 
   if v_vote_id is null then
-    return jsonb_build_object('success', false, 'already_voted', true);
+    select side into v_existing_side from public.arena_votes
+    where battle_id = p_battle_id and voter_token = p_voter_token;
+    return jsonb_build_object('success', false, 'already_voted', true, 'voted_side', v_existing_side);
   end if;
 
   if p_side = 'left' then
