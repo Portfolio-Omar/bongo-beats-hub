@@ -156,9 +156,9 @@ export function moveLudoToken(state: LudoState, tokenIndex: number): MoveResult 
   const extraTurn = state.dieValue === 6 || captured > 0 || finished;
   const nextTurn = extraTurn ? state.turn : (state.turn + 1) % state.players.length;
   const reason = won
-    ? `${player.color[0].toUpperCase()}${player.color.slice(1)} wins!`
+    ? `${player.color[0].toUpperCase()}${player.color.slice(1)} wins! 🎉 Congratulations! All four tokens are home.`
     : finished
-      ? 'Token home! Roll again.'
+      ? '🎉 Congratulations! Your token reached home. Roll again.'
       : captured > 0
         ? `${captured} token${captured === 1 ? '' : 's'} captured. Roll again.`
         : state.dieValue === 6
