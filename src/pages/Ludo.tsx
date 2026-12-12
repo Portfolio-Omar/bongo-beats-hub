@@ -238,7 +238,7 @@ const Ludo: React.FC = () => {
         aria-label={`${colorName(piece.color, language)} ${t('ludo_token')} ${piece.tokenIndex + 1}${canMove ? `, ${t('ludo_movable')}` : ''}`}
         aria-pressed={canMove}
         onClick={() => currentGame && animateMove(currentGame, piece.tokenIndex)}
-        className={`ludo-piece ludo-piece--${piece.color} p-0 ${isMoving ? 'scale-125' : ''}`}
+        className={`ludo-piece ludo-piece--${piece.color} p-0 ${isMoving ? 'ludo-piece--moving' : ''}`} data-moving={isMoving}
       >
         <span className="text-[0.48rem] font-bold leading-none">{yard ? piece.tokenIndex + 1 : ''}</span>
       </Button>
