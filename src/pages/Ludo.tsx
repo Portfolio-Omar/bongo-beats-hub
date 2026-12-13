@@ -494,7 +494,26 @@ const Ludo: React.FC = () => {
                 <span className="ludo-capture-victims">{captureReaction.victims.map((color) => colorName(color, language)).join(' & ')}</span>
               </div>
             )}
-            <div className="ludo-board mx-auto" data-ludo-theme={theme} aria-label={t('ludo_board_label')}>
+            <div className="ludo-arena">
+              <div className="ludo-player-rail ludo-player-rail--top">
+                {(['green', 'red'] as PlayerColor[]).map((color) => {
+                  const index = pieceColors.get(color);
+                  const player = index === undefined ? undefined : currentGame.players[index];
+                  const homeCount = index === undefined ? 0 : currentGame.tokens[index].filter((value) => value === FINISH_PROGRESS).length;
+                  const isActive = index === currentGame.turn && currentGame.phase !== 'finished';
+                  return (
+                    <div className={`ludo-player-card ludo-player-card--${color}`} data-active={isActive} key={`hud-top-${color}`}>
+                      <span className="ludo-player-avatar" aria-hidden="true">♟</span>
+                      <span className="ludo-player-card-copy">
+                        <b>{player?.isAI ? 'AI PLAYER' : 'HUMAN'}</b>
+                        <small>{colorName(color, language)} · {homeCount}/4 home</small>
+                      </span>
+                      <span className="ludo-player-score">{homeCount}<small>HOME</small></span>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="ludo-board mx-auto" data-ludo-theme={theme} aria-label={t('ludo_board_label')}>
               {PLAYER_COLORS.map((color) => {
                 const { column, row } = BASE_GRID[color];
                 const playerIndex = pieceColors.get(color) ?? 0;
@@ -581,6 +600,25 @@ const Ludo: React.FC = () => {
                   {pieceButton(piece, `finish-${piece.playerIndex}-${piece.tokenIndex}`)}
                 </span>
               ))}
+              </div>
+              <div className="ludo-player-rail ludo-player-rail--bottom">
+                {(['yellow', 'blue'] as PlayerColor[]).map((color) => {
+                  const index = pieceColors.get(color);
+                  const player = index === undefined ? undefined : currentGame.players[index];
+                  const homeCount = index === undefined ? 0 : currentGame.tokens[index].filter((value) => value === FINISH_PROGRESS).length;
+                  const isActive = index === currentGame.turn && currentGame.phase !== 'finished';
+                  return (
+                    <div className={`ludo-player-card ludo-player-card--${color}`} data-active={isActive} key={`hud-bottom-${color}`}>
+                      <span className="ludo-player-avatar" aria-hidden="true">♟</span>
+                      <span className="ludo-player-card-copy">
+                        <b>{player?.isAI ? 'AI PLAYER' : 'HUMAN'}</b>
+                        <small>{colorName(color, language)} · {homeCount}/4 home</small>
+                      </span>
+                      <span className="ludo-player-score">{homeCount}<small>HOME</small></span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="mx-auto mt-3 flex max-w-[740px] items-center justify-between gap-3">
