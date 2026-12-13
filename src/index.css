@@ -1037,3 +1037,134 @@
     .ludo-yard-die small { font-size: .27rem !important; }
   }
 }
+
+
+/* Portrait Ludo arena inspired by the supplied modern mobile-game reference */
+@layer components {
+  .ludo-arena {
+    width: 100%;
+    max-width: 860px;
+    margin-inline: auto;
+    padding: clamp(.45rem, 1.6vw, 1rem);
+    border: 1px solid rgba(255,255,255,.28);
+    border-radius: 1.15rem;
+    background:
+      radial-gradient(circle at 50% 9%, rgba(255,220,106,.28), transparent 23%),
+      radial-gradient(circle at 50% 90%, rgba(255,191,67,.17), transparent 28%),
+      linear-gradient(155deg, #80500f 0%, #a76b12 38%, #603a0c 100%);
+    box-shadow: 0 18px 45px rgba(48,29,5,.25), inset 0 1px 0 rgba(255,255,255,.18);
+  }
+  .ludo-player-rail {
+    display: grid;
+    width: min(100%, 780px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(.35rem, 1.3vw, .8rem);
+    margin-inline: auto;
+  }
+  .ludo-player-rail--top { margin-bottom: clamp(.45rem, 1.5vw, .85rem); }
+  .ludo-player-rail--bottom { margin-top: clamp(.45rem, 1.5vw, .85rem); }
+  .ludo-player-card {
+    display: flex;
+    min-width: 0;
+    min-height: 3.6rem;
+    align-items: center;
+    gap: .45rem;
+    padding: .42rem .5rem;
+    border: 2px solid rgba(255,255,255,.86);
+    border-radius: .8rem;
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.38);
+    transition: transform 180ms ease, box-shadow 180ms ease;
+  }
+  .ludo-player-card--green { background: linear-gradient(145deg,#38d75d,#087d35); }
+  .ludo-player-card--red { background: linear-gradient(145deg,#ff6571,#c81732); }
+  .ludo-player-card--yellow { background: linear-gradient(145deg,#ffe66b,#d89a00); color:#fff; }
+  .ludo-player-card--blue { background: linear-gradient(145deg,#4dbbff,#1455c4); }
+  .ludo-player-card[data-active="true"] {
+    transform: translateY(-2px);
+    outline: 3px solid #fff2a8;
+    outline-offset: 1px;
+    box-shadow: 0 0 0 4px rgba(255,220,100,.38), 0 7px 17px rgba(0,0,0,.34);
+  }
+  .ludo-player-avatar {
+    display: grid;
+    width: clamp(2.15rem, 5.8vw, 3.1rem);
+    aspect-ratio: 1;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 2px solid rgba(255,255,255,.9);
+    border-radius: .7rem;
+    background: linear-gradient(145deg,#263b72,#101d48);
+    color: #fff;
+    font-size: clamp(1.25rem, 3vw, 1.8rem);
+    text-shadow: 0 2px 4px rgba(0,0,0,.5);
+    box-shadow: 0 2px 7px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.3);
+  }
+  .ludo-player-card-copy {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: .12rem;
+    overflow: hidden;
+  }
+  .ludo-player-card-copy b {
+    overflow: hidden;
+    font-size: clamp(.58rem, 1.25vw, .82rem);
+    font-weight: 950;
+    letter-spacing: .04em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-shadow: 0 1px 3px rgba(0,0,0,.4);
+  }
+  .ludo-player-card-copy small {
+    overflow: hidden;
+    color: rgba(255,255,255,.92);
+    font-size: clamp(.48rem, 1vw, .66rem);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ludo-player-score {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    align-items: center;
+    font-size: 1.05rem;
+    font-weight: 900;
+    line-height: 1;
+    text-shadow: 0 1px 3px rgba(0,0,0,.45);
+  }
+  .ludo-player-score small {
+    margin-top: .18rem;
+    font-size: .43rem;
+    letter-spacing: .06em;
+  }
+  .ludo-arena .ludo-board {
+    width: min(100%, 780px);
+    border: 4px solid rgba(255,255,255,.8);
+    border-radius: .8rem;
+    box-shadow: 0 9px 25px rgba(0,0,0,.32), inset 0 0 0 2px rgba(255,255,255,.45);
+  }
+  @media (max-width: 640px) {
+    .ludo-arena {
+      width: calc(100% + 1rem);
+      margin-inline: -.5rem;
+      padding: .38rem;
+      border-radius: .75rem;
+    }
+    .ludo-player-card {
+      min-height: 3rem;
+      gap: .3rem;
+      padding: .28rem;
+      border-width: 1.5px;
+      border-radius: .58rem;
+    }
+    .ludo-player-avatar { border-radius: .5rem; }
+    .ludo-player-score { font-size: .9rem; }
+    .ludo-arena .ludo-board {
+      width: 100%;
+      border-width: 3px;
+      border-radius: .58rem;
+    }
+  }
+}
