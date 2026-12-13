@@ -170,27 +170,26 @@ const Ludo: React.FC = () => {
   }, [playSound]);
 
   const animateMove = useCallback((state: LudoState, tokenIndex: number) => {
-    // Lock synchronously: React state updates are asynchronous, so rapid taps
-    // must not start two movement animations for the same turn.
     if (movingLockRef.current || rollingLockRef.current) return;
     const playerIndex = state.turn;
     const oldProgress = state.tokens[playerIndex]?.[tokenIndex];
     if (oldProgress === undefined || state.dieValue === null || !getLegalTokenIndices(state).includes(tokenIndex)) return;
 
     movingLockRef.current = true;
-    const target = oldProgress === -1 ? 0 : oldProgress + state.dieValue;
-    const path = oldProgress === -1 ? [0] : Array.from({ length: target - oldProgress }, (_, index) => oldProgress + index + 1);
+    const die = state.dieValue;
+    const path = oldProgress === -1 ? [0] : Array.from({ length: oldProgress + die - oldProgress }, (_, index) => oldProgress + index + 1);
+    let step = 0;
     setMoving({ player: playerIndex, token: tokenIndex, progress: oldProgress });
 
-    const tick = (step: number) => {
+    // Use one interval for the whole move; this avoids overlapping timeout chains
+    // when React rerenders during touch interaction or dice animation.
+    const interval = setInterval(() => {
       const progress = path[step];
       setMoving({ player: playerIndex, token: tokenIndex, progress });
-      if (step < path.length - 1) {
-        const timer = setTimeout(() => tick(step + 1), 115);
-        animationTimersRef.current.push(timer);
-        return;
-      }
+      step += 1;
+      if (step < path.length) return;
 
+      clearInterval(interval);
       const result = moveLudoToken(state, tokenIndex);
       setGame(result.state);
       setMoving(null);
@@ -212,10 +211,9 @@ const Ludo: React.FC = () => {
       } else if (result.state.winner !== null) playSound('win');
       else if (result.finished) playSound('finish');
       else playSound('move');
-    };
+    }, oldProgress === -1 ? 150 : 125);
 
-    const firstTimer = setTimeout(() => tick(0), 80);
-    animationTimersRef.current.push(firstTimer);
+    animationTimersRef.current.push(interval as unknown as ReturnType<typeof setTimeout>);
   }, [playSound]);
 
   useEffect(() => {
@@ -302,7 +300,15 @@ const Ludo: React.FC = () => {
         disabled={!canMove}
         aria-label={`${colorName(piece.color, language)} ${t('ludo_token')} ${piece.tokenIndex + 1}${canMove ? `, ${t('ludo_movable')}` : ''}`}
         aria-pressed={canMove}
-        onClick={() => currentGame && animateMove(currentGame, piece.tokenIndex)}
+        onClick={() => {
+          if (!currentGame || !canMove) return;
+          animateMove(currentGame, piece.tokenIndex);
+        }}
+        onPointerUp={(event) => {
+          if (canMove) {
+            event.stopPropagation();
+          }
+        }}
         className={`ludo-piece ludo-piece--${piece.color} p-0 ${isMoving ? 'ludo-piece--moving' : ''}`} data-moving={isMoving}
       >
         <span className="text-[0.48rem] font-bold leading-none">{yard ? piece.tokenIndex + 1 : ''}</span>
@@ -430,11 +436,12 @@ const Ludo: React.FC = () => {
                   <div
                     key={`base-${color}`}
                     className={`ludo-base-zone ludo-base--${color}`}
+                    data-home-color={color}
                     data-active={active}
                     style={{ gridColumn: `${column} / span 6`, gridRow: `${row} / span 6` }}
                   >
                     <div className="ludo-base-heading">
-                      <span className="truncate">{colorName(color, language)}</span>
+                      <span className="truncate">{colorName(color, language)} {isSwahili ? 'nyumbani' : 'HOME'}</span>
                       <span className="text-muted-foreground">{player?.isAI ? 'AI' : isSwahili ? 'Mchezaji' : 'Player'}</span>
                     </div>
                     <div className="ludo-base-pieces">
