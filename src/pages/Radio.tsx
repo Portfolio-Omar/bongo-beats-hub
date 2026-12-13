@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Radio as RadioIcon, Play, SkipForward, Pause, Music2, Headphones, Sparkles } from 'lucide-react';
+import { Radio as RadioIcon, Play, SkipForward, Pause } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/integrations/supabase/client';
