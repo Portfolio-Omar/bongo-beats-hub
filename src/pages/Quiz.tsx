@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Trophy, Clock3, RotateCcw, CheckCircle2, XCircle, Brain, Sparkles } from 'lucide-react';
+import { Trophy, Clock3, RotateCcw, CheckCircle2, XCircle, Brain } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { supabase } from '@/integrations/supabase/client';
