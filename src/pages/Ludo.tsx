@@ -64,7 +64,7 @@ const Ludo: React.FC = () => {
   const isSwahili = language === 'sw';
   const [restoredSave] = useState(() => loadLudoSave());
   const [game, setGame] = useState<LudoState | null>(() => restoredSave?.game ?? null);
-  const [selectedColors, setSelectedColors] = useState<PlayerColor[]>(() => restoredSave?.game?.players.map((player) => player.color) ?? [...PLAYER_COLORS]);
+  const [selectedColors, setSelectedColors] = useState<PlayerColor[]>(() => restoredSave?.game?.players.map((player) => player.color) ?? ['blue', 'yellow', 'green', 'red']);
   const [theme, setTheme] = useState<LudoTheme>(() => restoredSave?.theme ?? 'classic');
   const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem('ludo-sound') !== 'off');
   const [rolling, setRolling] = useState(false);
@@ -205,14 +205,15 @@ const Ludo: React.FC = () => {
       const result = moveLudoToken(state, tokenIndex);
       setGame(result.state);
       setMoving(null);
-      movingLockRef.current = false;
 
       if (result.captured > 0) {
-        const victims = state.players.flatMap((player, index) =>
-          index !== playerIndex && state.tokens[index].some((before, token) =>
-            before >= 0 && result.state.tokens[index][token] === -1
-          ) ? [player.color] : []
+        const capturedPieces = state.tokens.flatMap((positions, victimPlayer) =>
+          victimPlayer === playerIndex ? [] : positions.flatMap((before, victimToken) =>
+            before >= 0 && before < TRACK_LENGTH && result.state.tokens[victimPlayer][victimToken] === -1
+              ? [{ player: victimPlayer, token: victimToken, from: before }] : []
+          )
         );
+        const victims = [...new Set(capturedPieces.map(({ player }) => state.players[player].color))];
         setCaptureReaction({ attacker: state.players[playerIndex].color, victims, id: Date.now() });
         if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
         reactionTimerRef.current = setTimeout(() => setCaptureReaction(null), 2400);
@@ -220,9 +221,35 @@ const Ludo: React.FC = () => {
           try { navigator.vibrate?.([130, 70, 180]); } catch { /* vibration is optional */ }
         }
         playSound('capture');
-      } else if (result.state.winner !== null) playSound('win');
-      else if (result.finished) playSound('finish');
-      else playSound('move');
+
+        // Animate each captured pawn backwards along the track and visibly into its own yard.
+        const returnPawn = (captureIndex: number) => {
+          const captured = capturedPieces[captureIndex];
+          if (!captured) {
+            setMoving(null);
+            movingLockRef.current = false;
+            return;
+          }
+          let progress = captured.from;
+          setMoving({ player: captured.player, token: captured.token, progress });
+          const returnInterval = setInterval(() => {
+            progress -= 1;
+            setMoving({ player: captured.player, token: captured.token, progress });
+            if (progress > -1) return;
+            clearInterval(returnInterval);
+            animationTimersRef.current = animationTimersRef.current.filter((timer) => timer !== (returnInterval as unknown as ReturnType<typeof setTimeout>));
+            setTimeout(() => returnPawn(captureIndex + 1), 90);
+          }, 105);
+          animationTimersRef.current.push(returnInterval as unknown as ReturnType<typeof setTimeout>);
+        };
+        if (capturedPieces.length) returnPawn(0);
+        else movingLockRef.current = false;
+      } else {
+        movingLockRef.current = false;
+        if (result.state.winner !== null) playSound('win');
+        else if (result.finished) playSound('finish');
+        else playSound('move');
+      }
     }, oldProgress === -1 ? 150 : 125);
 
     animationTimersRef.current.push(interval as unknown as ReturnType<typeof setTimeout>);
@@ -490,6 +517,32 @@ const Ludo: React.FC = () => {
                         : <span key={`empty-${color}-${tokenIndex}`} aria-hidden="true" />;
                       })}
                     </div>
+                    {(() => {
+                      const progressTotal = currentGame.tokens[playerIndex].reduce((total, value) => total + (value < 0 ? 0 : Math.min(value, FINISH_PROGRESS)), 0);
+                      const progressPercent = Math.round(progressTotal / (4 * FINISH_PROGRESS) * 100);
+                      const dieFace = rolling ? rollingFace : (currentGame.lastRoll ?? 1);
+                      const canRollHere = active && currentGame.phase === 'roll' && !player?.isAI && !rolling && !moving;
+                      return (
+                        <div className="ludo-yard-footer">
+                          <div className="ludo-yard-progress" aria-label={`${colorName(color, language)} progress ${progressPercent}%`}>
+                            <span>{isSwahili ? 'Maendeleo' : 'Progress'} <b>{progressPercent}%</b></span>
+                            <div className="ludo-yard-progress-track"><i style={{ width: `${progressPercent}%` }} /></div>
+                          </div>
+                          {active && (
+                            <button
+                              type="button"
+                              className={`ludo-yard-die ${canRollHere ? 'is-rollable' : ''}`}
+                              disabled={!canRollHere}
+                              onClick={() => canRollHere && rollFor(currentGame)}
+                              aria-label={canRollHere ? `${colorName(color, language)}: touch to roll dice` : `${colorName(color, language)} dice`}
+                            >
+                              {DIE_PIPS[dieFace].map((position) => <i key={position} style={{ gridArea: `${Math.floor(position / 3) + 1} / ${position % 3 + 1}` }} />)}
+                              {canRollHere && <small>{isSwahili ? 'GUSA' : 'ROLL'}</small>}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 );
               })}
@@ -554,9 +607,7 @@ const Ludo: React.FC = () => {
                   <p className="text-xs font-medium uppercase text-muted-foreground">{t('ludo_current_turn')}</p>
                   <h2 className={`mt-1 truncate font-display text-2xl font-semibold ${activeColor ? COLOR_TEXT[activeColor] : ''}`}>{turnText}</h2>
                 </div>
-                <div className="ludo-die shrink-0" data-rolling={rolling} aria-label={currentGame.lastRoll ? `${t('ludo_last_roll')}: ${currentGame.lastRoll}` : t('ludo_dice_label')}>
-                  {(DIE_PIPS[rolling ? rollingFace : (currentGame.lastRoll ?? 1)] ?? []).map((position) => <i key={position} style={{ gridArea: `${Math.floor(position / 3) + 1} / ${position % 3 + 1}` }} />)}
-                </div>
+
               </div>
               <p className="mt-3 min-h-5 text-sm text-muted-foreground" aria-live="polite">{currentGame.notice || (currentGame.phase === 'move' ? t('ludo_select_token') : '')}</p>
 
@@ -568,10 +619,7 @@ const Ludo: React.FC = () => {
               ) : currentPlayer?.isAI ? (
                 <Button className="mt-3 w-full" disabled><Sparkles className="mr-2 h-4 w-4 animate-pulse" />{t('ludo_waiting')}</Button>
               ) : currentGame.phase === 'roll' ? (
-                <Button className="mt-3 w-full gap-2" onClick={() => rollFor(currentGame)} disabled={rolling || !!moving}>
-                  {rolling ? <Dice6 className="h-4 w-4 animate-spin" /> : <Dice5 className="h-4 w-4" />}
-                  {currentGame.lastRoll === 6 || (currentGame.consecutiveSixes > 0 && currentGame.notice.includes('again')) ? t('ludo_roll_again') : t('ludo_roll')}
-                </Button>
+                <p className="mt-3 rounded-md bg-primary/5 px-3 py-2 text-center text-sm font-medium text-primary">{isSwahili ? 'Gusa kete kwenye eneo lako la nyumbani ili kurusha.' : 'Touch the dice in your coloured yard to roll.'}</p>
               ) : (
                 <p className="mt-3 rounded-md bg-primary/5 px-3 py-2 text-center text-sm font-medium text-primary">{t('ludo_select_token')}</p>
               )}
