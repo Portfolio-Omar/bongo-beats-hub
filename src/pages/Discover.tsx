@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Heart, X, Play, SkipForward, Sparkles, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,7 @@ const Discover: React.FC = () => {
     try { return JSON.parse(localStorage.getItem('bongo-discover-liked') || '[]'); } catch { return []; }
   });
   const [direction, setDirection] = useState<'left' | 'right' | null>(null);
+  const touchStartX = useRef<number | null>(null);
   const { data: songs = [], isLoading } = useQuery({
     queryKey: ['discover-songs'],
     queryFn: async () => {
@@ -39,7 +40,7 @@ const Discover: React.FC = () => {
   return <main className="container mx-auto max-w-5xl px-4 py-8 pb-36">
     <div className="mb-8 text-center"><Badge className="mb-3"><Sparkles className="mr-1 h-3 w-3"/> Your next favourite</Badge><h1 className="text-3xl sm:text-5xl font-black">Discover Music</h1><p className="mt-2 text-muted-foreground">Swipe right to save a song, left to skip. Tap play to listen.</p><p className="mt-3 text-xs text-muted-foreground">{Math.min(index + 1, ordered.length)} of {ordered.length} songs · {liked.length} liked</p></div>
     {song ? <div className="mx-auto max-w-md">
-      <div className={`overflow-hidden rounded-3xl border bg-card shadow-2xl transition-all duration-150 ${direction === 'right' ? 'translate-x-16 rotate-6 opacity-0' : direction === 'left' ? '-translate-x-16 -rotate-6 opacity-0' : ''}`}>
+      <div onTouchStart={e => { touchStartX.current = e.touches[0].clientX; }} onTouchEnd={e => { if (touchStartX.current === null) return; const delta = e.changedTouches[0].clientX - touchStartX.current; if (Math.abs(delta) > 55) next(delta > 0 ? 'right' : 'left'); touchStartX.current = null; }} className={`touch-pan-y overflow-hidden rounded-3xl border bg-card shadow-2xl transition-all duration-150 ${direction === 'right' ? 'translate-x-16 rotate-6 opacity-0' : direction === 'left' ? '-translate-x-16 -rotate-6 opacity-0' : ''}`}>
         <div className="relative aspect-square bg-muted">{song.cover_url ? <img src={song.cover_url} alt={song.title} className="h-full w-full object-cover"/> : <div className="flex h-full items-center justify-center text-7xl">🎵</div>}<div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent p-6 pt-20 text-white"><p className="text-xs uppercase tracking-widest text-white/70">{song.genre || 'Bongo Flava'} {song.year ? '· '+song.year : ''}</p><h2 className="mt-1 text-3xl font-black">{song.title}</h2><p className="text-white/80">{song.artist}</p></div></div>
         <div className="flex items-center justify-center gap-5 p-5"><Button size="icon" variant="outline" className="h-14 w-14 rounded-full border-2" onClick={()=>next('left')} aria-label="Skip song"><X className="h-6 w-6"/></Button><Button size="icon" className="h-16 w-16 rounded-full bg-primary" onClick={()=>playSong(song, ordered)} aria-label="Play song"><Play className="h-7 w-7 fill-current"/></Button><Button size="icon" className="h-14 w-14 rounded-full bg-rose-600 text-white hover:bg-rose-700" onClick={()=>next('right')} aria-label="Like song"><Heart className="h-6 w-6"/></Button></div>
       </div>
