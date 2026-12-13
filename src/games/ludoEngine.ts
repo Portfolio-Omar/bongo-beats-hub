@@ -1,4 +1,4 @@
-export const PLAYER_COLORS = ['red', 'yellow', 'green', 'blue'] as const;
+export const PLAYER_COLORS = ['red', 'blue', 'green', 'yellow'] as const;
 export type PlayerColor = (typeof PLAYER_COLORS)[number];
 export type GameMode = 'ai' | 'pass-and-play';
 export type GamePhase = 'roll' | 'move' | 'finished';
@@ -48,11 +48,11 @@ export const HOME_LANES: Record<PlayerColor, Array<[number, number]>> = {
   blue: [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7]],
 };
 
-export function createLudoGame(mode: GameMode): LudoState {
+export function createLudoGame(mode: GameMode, colors: readonly PlayerColor[] = PLAYER_COLORS): LudoState {
   return {
     mode,
-    players: PLAYER_COLORS.map((color, index) => ({ color, isAI: mode === 'ai' && index > 0 })),
-    tokens: PLAYER_COLORS.map(() => [-1, -1, -1, -1]),
+    players: colors.map((color, index) => ({ color, isAI: mode === 'ai' && index > 0 })),
+    tokens: colors.map(() => [-1, -1, -1, -1]),
     turn: 0,
     phase: 'roll',
     dieValue: null,
