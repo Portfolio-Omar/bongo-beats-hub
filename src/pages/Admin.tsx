@@ -15,13 +15,14 @@ import GoLiveStudio from '@/components/live/GoLiveStudio';
 import GamificationTab from '@/components/admin/GamificationTab';
 import RecordingsTab from '@/components/admin/RecordingsTab';
 import PodcastStudio from '@/components/admin/PodcastStudio';
+import BeatArenaTab from '@/components/admin/BeatArenaTab';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { 
   Music, FileText, MessageSquare, 
-  Upload, Lock, BarChart3, Wallet, Megaphone, Shield, Timer, Video, Radio, Trophy
+  Upload, Lock, BarChart3, Wallet, Megaphone, Shield, Timer, Video, Radio, Trophy, Swords
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -240,6 +241,9 @@ const Admin: React.FC = () => {
                 <TabsTrigger value="podcasts" className="flex items-center gap-2 data-[state=active]:bg-primary/10 data-[state=active]:text-primary">
                   <Radio className="h-4 w-4" /><span>Podcasts</span>
                 </TabsTrigger>
+                <TabsTrigger value="beatarena" className="flex items-center gap-2 data-[state=active]:bg-primary/10 data-[state=active]:text-primary">
+                  <Swords className="h-4 w-4" /><span>BeatArena</span>
+                </TabsTrigger>
               </TabsList>
             </div>
             
@@ -288,6 +292,9 @@ const Admin: React.FC = () => {
               </TabsContent>
               <TabsContent value="podcasts" className="mt-0">
                 <TabErrorBoundary name="Podcasts"><PodcastStudio /></TabErrorBoundary>
+              </TabsContent>
+              <TabsContent value="beatarena" className="mt-0">
+                <TabErrorBoundary name="BeatArena"><BeatArenaTab /></TabErrorBoundary>
               </TabsContent>
             </div>
           </Tabs>
