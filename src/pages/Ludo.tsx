@@ -68,12 +68,16 @@ const Ludo: React.FC = () => {
   const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem('ludo-sound') !== 'off');
   const [rolling, setRolling] = useState(false);
   const [moving, setMoving] = useState<{ player: number; token: number; progress: number } | null>(null);
+  const [captureReaction, setCaptureReaction] = useState<{ attacker: PlayerColor; victims: PlayerColor[]; id: number } | null>(null);
   const [showRules, setShowRules] = useState(false);
   const [seed, setSeed] = useState(0);
   const audioContextRef = useRef<AudioContext | null>(null);
   const animationTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const aiTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const autoMoveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const movingLockRef = useRef(false);
+  const rollingLockRef = useRef(false);
+  const reactionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!game) return;
@@ -94,6 +98,7 @@ const Ludo: React.FC = () => {
       animationTimersRef.current.forEach(clearTimeout);
       if (aiTimerRef.current) clearTimeout(aiTimerRef.current);
       if (autoMoveTimerRef.current) clearTimeout(autoMoveTimerRef.current);
+      if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
       audioContextRef.current?.close().catch(() => undefined);
     };
   }, []);
@@ -132,6 +137,10 @@ const Ludo: React.FC = () => {
     animationTimersRef.current.forEach(clearTimeout);
     animationTimersRef.current = [];
     if (autoMoveTimerRef.current) clearTimeout(autoMoveTimerRef.current);
+    if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
+    movingLockRef.current = false;
+    rollingLockRef.current = false;
+    setCaptureReaction(null);
     setMoving(null);
     setRolling(false);
     setGame(createLudoGame(mode));
@@ -139,30 +148,36 @@ const Ludo: React.FC = () => {
   };
 
   const rollFor = useCallback((state: LudoState) => {
-    if (rolling || moving || state.phase !== 'roll') return;
+    if (rollingLockRef.current || movingLockRef.current || state.phase !== 'roll') return;
+    rollingLockRef.current = true;
     setRolling(true);
     playSound('roll');
     const timer = setTimeout(() => {
+      rollingLockRef.current = false;
       setRolling(false);
       setGame((latest) => latest ? rollLudoDie(latest) : latest);
-    }, 640);
+    }, 850);
     animationTimersRef.current.push(timer);
-  }, [moving, playSound, rolling]);
+  }, [playSound]);
 
   const animateMove = useCallback((state: LudoState, tokenIndex: number) => {
-    if (moving) return;
+    // Lock synchronously: React state updates are asynchronous, so rapid taps
+    // must not start two movement animations for the same turn.
+    if (movingLockRef.current || rollingLockRef.current) return;
     const playerIndex = state.turn;
     const oldProgress = state.tokens[playerIndex]?.[tokenIndex];
     if (oldProgress === undefined || state.dieValue === null || !getLegalTokenIndices(state).includes(tokenIndex)) return;
 
+    movingLockRef.current = true;
     const target = oldProgress === -1 ? 0 : oldProgress + state.dieValue;
-    setMoving({ player: playerIndex, token: tokenIndex, progress: oldProgress });
     const path = oldProgress === -1 ? [0] : Array.from({ length: target - oldProgress }, (_, index) => oldProgress + index + 1);
+    setMoving({ player: playerIndex, token: tokenIndex, progress: oldProgress });
+
     const tick = (step: number) => {
       const progress = path[step];
       setMoving({ player: playerIndex, token: tokenIndex, progress });
       if (step < path.length - 1) {
-        const timer = setTimeout(() => tick(step + 1), 55);
+        const timer = setTimeout(() => tick(step + 1), 115);
         animationTimersRef.current.push(timer);
         return;
       }
@@ -170,28 +185,48 @@ const Ludo: React.FC = () => {
       const result = moveLudoToken(state, tokenIndex);
       setGame(result.state);
       setMoving(null);
-      if (result.state.winner !== null) playSound('win');
-      else if (result.captured > 0) playSound('capture');
+      movingLockRef.current = false;
+
+      if (result.captured > 0) {
+        const victims = state.players.flatMap((player, index) =>
+          index !== playerIndex && state.tokens[index].some((before, token) =>
+            before >= 0 && result.state.tokens[index][token] === -1
+          ) ? [player.color] : []
+        );
+        setCaptureReaction({ attacker: state.players[playerIndex].color, victims, id: Date.now() });
+        if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
+        reactionTimerRef.current = setTimeout(() => setCaptureReaction(null), 2400);
+        if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+          try { navigator.vibrate?.([130, 70, 180]); } catch { /* vibration is optional */ }
+        }
+        playSound('capture');
+      } else if (result.state.winner !== null) playSound('win');
       else if (result.finished) playSound('finish');
       else playSound('move');
     };
 
-    const firstTimer = setTimeout(() => tick(0), 45);
+    const firstTimer = setTimeout(() => tick(0), 80);
     animationTimersRef.current.push(firstTimer);
-  }, [moving, playSound]);
+  }, [playSound]);
 
   useEffect(() => {
-    if (!currentGame || currentGame.phase !== 'move' || currentPlayer?.isAI || rolling || moving || currentGame.dieValue === null || currentGame.dieValue > 5) return;
+    if (!currentGame || currentGame.phase !== 'move' || currentPlayer?.isAI || rolling || moving || movingLockRef.current || currentGame.dieValue === null) return;
     const tokensOutsideBase = currentGame.tokens[currentGame.turn]
       .flatMap((progress, tokenIndex) => progress >= 0 && progress < FINISH_PROGRESS ? [tokenIndex] : []);
-    if (tokensOutsideBase.length !== 1 || !legalTokens.includes(tokensOutsideBase[0])) return;
 
-    const tokenIndex = tokensOutsideBase[0];
+    // When every piece is still in the yard, a six automatically launches
+    // the first piece instead of asking the player to tap one.
+    const shouldAutoLaunch = currentGame.dieValue === 6 && tokensOutsideBase.length === 0;
+    const shouldAutoAdvance = currentGame.dieValue < 6 && tokensOutsideBase.length === 1;
+    if (!shouldAutoLaunch && !shouldAutoAdvance) return;
+
+    const tokenIndex = shouldAutoLaunch ? legalTokens[0] : tokensOutsideBase[0];
+    if (tokenIndex === undefined || !legalTokens.includes(tokenIndex)) return;
     const autoMoveState = currentGame;
     autoMoveTimerRef.current = setTimeout(() => {
       autoMoveTimerRef.current = null;
       animateMove(autoMoveState, tokenIndex);
-    }, 180);
+    }, 220);
     return () => {
       if (autoMoveTimerRef.current) clearTimeout(autoMoveTimerRef.current);
       autoMoveTimerRef.current = null;
@@ -366,6 +401,14 @@ const Ludo: React.FC = () => {
             {currentGame.winner !== null && (
               <div className="ludo-celebration" key={`winner-${seed}`} aria-hidden="true">
                 {Array.from({ length: 22 }, (_, index) => <i key={index} style={{ '--piece': index } as React.CSSProperties} />)}
+              </div>
+            )}
+            {captureReaction && (
+              <div className="ludo-capture-reaction" key={captureReaction.id} role="status" aria-live="assertive">
+                <span className="ludo-capture-laugh">😂</span>
+                <span className="ludo-capture-message">{colorName(captureReaction.attacker, language)} got you!</span>
+                <span className="ludo-capture-cry">😭</span>
+                <span className="ludo-capture-victims">{captureReaction.victims.map((color) => colorName(color, language)).join(' & ')}</span>
               </div>
             )}
             <div className="ludo-board mx-auto" data-ludo-theme={theme} aria-label={t('ludo_board_label')}>
