@@ -101,6 +101,10 @@ const Index: React.FC = () => {
 
   // Sections that were removed from nav, now on homepage
   const quickLinks = [
+    { name: 'Discover Music', path: '/discover', icon: Sparkles, desc: 'Swipe to find your next favourite', color: 'text-pink-500' },
+    { name: 'Fan Clubs', path: '/fan-clubs', icon: Users, desc: 'Join artist communities', color: 'text-amber-500' },
+    { name: 'Bongo Music Quiz', path: '/quiz', icon: Trophy, desc: 'Test your music knowledge', color: 'text-violet-500' },
+    { name: 'Bongo Radio', path: '/radio', icon: Radio, desc: 'Listen to themed music stations', color: 'text-rose-500' },
     { name: 'Listen Together', path: '/listen', icon: Users, desc: 'Shared listening sessions', color: 'text-fuchsia-500' },
     { name: 'Podcasts', path: '/podcasts', icon: Mic, desc: 'Bongo Old Skool podcasts', color: 'text-amber-500' },
     { name: 'Rooms', path: '/audio-rooms', icon: Headphones, desc: 'Live audio listening rooms', color: 'text-sky-500' },
