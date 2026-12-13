@@ -15,6 +15,7 @@ import {
   PLAYER_COLORS,
   rollLudoDie,
   TRACK_COORDINATES,
+  TRACK_LENGTH,
   type GameMode,
   type LudoState,
   type PlayerColor,
