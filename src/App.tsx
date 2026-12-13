@@ -18,6 +18,8 @@ import Discover from "./pages/Discover";
 import FanClubs from "./pages/FanClubs";
 import Quiz from "./pages/Quiz";
 import Radio from "./pages/Radio";
+import WrappedDaily from "./pages/WrappedDaily";
+import WrappedTracker from "./components/wrapped/WrappedTracker";
 import Player from "./pages/Player";
 import Contact from "./pages/Contact";
 import Admin from "./pages/Admin";
@@ -78,6 +80,7 @@ const App = () => (
                       <Route path="/fan-clubs" element={<FanClubs />} />
                       <Route path="/quiz" element={<Quiz />} />
                       <Route path="/radio" element={<Radio />} />
+                      <Route path="/wrapped" element={<WrappedDaily />} />
                       <Route path="/contact" element={<Contact />} />
                       <Route path="/feedback" element={<Feedback />} />
                       <Route path="/favorites" element={<Favorites />} />
@@ -118,6 +121,7 @@ const App = () => (
               <ReferralNotifier />
               <LiveNotifier />
               <GamificationTracker />
+              <WrappedTracker />
               <MessageNotifier />
               <AIChatbot />
             </BrowserRouter>
