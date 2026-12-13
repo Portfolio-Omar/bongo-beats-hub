@@ -815,3 +815,101 @@
   .ludo-board[data-ludo-theme="midnight"] .ludo-square:nth-of-type(4n + 3) { background: linear-gradient(145deg, #594477, #3c315c); }
   .ludo-board[data-ludo-theme="midnight"] .ludo-square:nth-of-type(4n) { background: linear-gradient(145deg, #286348, #214b42); }
 }
+
+
+/* Ludo yards: player progress meters and touch-to-roll dice inside the active home */
+@layer components {
+  .ludo-yard-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .25rem;
+    min-height: 2rem;
+    margin-top: auto;
+  }
+  .ludo-yard-progress {
+    min-width: 0;
+    flex: 1 1 auto;
+    color: rgba(255,255,255,.96);
+    font-size: clamp(.38rem, .8vw, .58rem);
+    font-weight: 700;
+    text-shadow: 0 1px 2px rgba(0,0,0,.35);
+  }
+  .ludo-yard-progress > span {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .2rem;
+    white-space: nowrap;
+  }
+  .ludo-yard-progress-track {
+    height: 4px;
+    margin-top: 2px;
+    overflow: hidden;
+    border-radius: 99px;
+    background: rgba(255,255,255,.35);
+  }
+  .ludo-yard-progress-track i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: #fff;
+    box-shadow: 0 0 5px rgba(255,255,255,.75);
+    transition: width 240ms ease;
+  }
+  .ludo-yard-die {
+    display: grid;
+    width: clamp(1.55rem, 4.5vw, 2.35rem);
+    aspect-ratio: 1;
+    flex: 0 0 auto;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 2px;
+    padding: 4px;
+    border: 2px solid #fff;
+    border-radius: .45rem;
+    background: linear-gradient(145deg, #fff, #e5eaf2);
+    box-shadow: 0 3px 9px rgba(0,0,0,.3), inset 0 1px 0 #fff;
+    touch-action: manipulation;
+  }
+  .ludo-yard-die i {
+    width: 100%;
+    aspect-ratio: 1;
+    align-self: center;
+    justify-self: center;
+    border-radius: 50%;
+    background: #26344d;
+  }
+  .ludo-yard-die small {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    align-self: end;
+    color: #26344d;
+    font-size: .35rem;
+    font-weight: 900;
+    line-height: 1;
+    text-align: center;
+  }
+  .ludo-yard-die.is-rollable {
+    cursor: pointer;
+    border-color: #fff;
+    outline: 2px solid rgba(255,255,255,.55);
+    outline-offset: 2px;
+    animation: ludo-yard-die-pulse 1.15s ease-in-out infinite;
+  }
+  .ludo-yard-die:disabled { cursor: default; opacity: .9; }
+  .ludo-yard-die.is-rollable:active { transform: scale(.9) rotate(-8deg); }
+  @keyframes ludo-yard-die-pulse {
+    0%, 100% { box-shadow: 0 3px 9px rgba(0,0,0,.3), 0 0 0 0 rgba(255,255,255,.35); }
+    50% { box-shadow: 0 3px 9px rgba(0,0,0,.3), 0 0 0 5px rgba(255,255,255,.18); }
+  }
+  .ludo-base-zone { min-height: 0; }
+  .ludo-base-pieces { min-height: 0; }
+  @media (max-width: 520px) {
+    .ludo-yard-footer { gap: 2px; min-height: 1.35rem; }
+    .ludo-yard-progress { font-size: .34rem; }
+    .ludo-yard-progress-track { height: 3px; }
+    .ludo-yard-die { width: 1.35rem; padding: 2px; gap: 1px; border-radius: .3rem; }
+    .ludo-yard-die small { font-size: .28rem; }
+  }
+}
