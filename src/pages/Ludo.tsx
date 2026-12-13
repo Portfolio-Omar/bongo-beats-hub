@@ -160,7 +160,9 @@ const Ludo: React.FC = () => {
     setCaptureReaction(null);
     setMoving(null);
     setRolling(false);
-    setGame(createLudoGame(mode, selectedColors));
+    const turnOrder: PlayerColor[] = ['blue', 'yellow', 'green', 'red'];
+    const orderedColors = [...selectedColors].sort((a, b) => turnOrder.indexOf(a) - turnOrder.indexOf(b));
+    setGame(createLudoGame(mode, orderedColors));
     setSeed((value) => value + 1);
   };
 
