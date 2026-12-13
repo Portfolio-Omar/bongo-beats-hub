@@ -64,6 +64,7 @@ const Ludo: React.FC = () => {
   const isSwahili = language === 'sw';
   const [restoredSave] = useState(() => loadLudoSave());
   const [game, setGame] = useState<LudoState | null>(() => restoredSave?.game ?? null);
+  const [selectedColors, setSelectedColors] = useState<PlayerColor[]>(() => restoredSave?.game?.players.map((player) => player.color) ?? [...PLAYER_COLORS]);
   const [theme, setTheme] = useState<LudoTheme>(() => restoredSave?.theme ?? 'classic');
   const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem('ludo-sound') !== 'off');
   const [rolling, setRolling] = useState(false);
@@ -90,8 +91,8 @@ const Ludo: React.FC = () => {
     return () => window.removeEventListener('pagehide', save);
   }, [game, theme]);
 
-  const pieceColors = useMemo(() => new Map(PLAYER_COLORS.map((color, playerIndex) => [color, playerIndex])), []);
   const currentGame = game;
+  const pieceColors = useMemo(() => new Map((currentGame?.players ?? []).map((player, playerIndex) => [player.color, playerIndex])), [currentGame]);
   const currentPlayer = currentGame?.players[currentGame.turn];
   const legalTokens = useMemo(() => currentGame ? getLegalTokenIndices(currentGame) : [], [currentGame]);
 
@@ -136,6 +137,17 @@ const Ludo: React.FC = () => {
     }
   }, [soundEnabled]);
 
+  const choosePlayerColor = (playerIndex: number, color: PlayerColor) => {
+    setSelectedColors((current) => {
+      const next = [...current];
+      const previousIndex = next.indexOf(color);
+      const previousColor = next[playerIndex];
+      next[playerIndex] = color;
+      if (previousIndex !== -1 && previousIndex !== playerIndex) next[previousIndex] = previousColor;
+      return next;
+    });
+  };
+
   const startGame = (mode: GameMode) => {
     animationTimersRef.current.forEach(clearTimeout);
     animationTimersRef.current = [];
@@ -147,7 +159,7 @@ const Ludo: React.FC = () => {
     setCaptureReaction(null);
     setMoving(null);
     setRolling(false);
-    setGame(createLudoGame(mode));
+    setGame(createLudoGame(mode, selectedColors));
     setSeed((value) => value + 1);
   };
 
@@ -387,6 +399,26 @@ const Ludo: React.FC = () => {
       )}
 
       {!currentGame ? (
+        <div className="space-y-5">
+        <section className="rounded-lg border border-border bg-card p-5 sm:p-7">
+          <div className="mb-4">
+            <h2 className="text-xl font-semibold">{isSwahili ? 'Chagua rangi za wachezaji' : 'Choose player pawn colours'}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{isSwahili ? 'Kila mchezaji anachagua rangi yake ya kipekee.' : 'Each player gets a unique pawn colour. Choosing an already-used colour swaps the two players.'}</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {selectedColors.map((selectedColor, playerIndex) => (
+              <div key={`colour-picker-${playerIndex}`} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border/70 p-3">
+                <span className="text-sm font-semibold">{isSwahili ? 'Mchezaji' : 'Player'} {playerIndex + 1}{playerIndex === 0 ? (isSwahili ? ' · Wewe' : ' · You') : ''}</span>
+                <div className="flex items-center gap-2" role="group" aria-label={`${isSwahili ? 'Rangi ya mchezaji' : 'Player'} ${playerIndex + 1}`}>
+                  {PLAYER_COLORS.map((color) => (
+                    <button key={color} type="button" onClick={() => choosePlayerColor(playerIndex, color)} aria-label={color} aria-pressed={selectedColor === color} title={color} className={`h-8 w-8 rounded-full border-2 transition-transform ${selectedColor === color ? 'scale-110 ring-2 ring-offset-2 ring-primary' : 'opacity-75 hover:scale-110'}`} style={{ backgroundColor: ({ red: '#e32636', blue: '#1685e8', green: '#159447', yellow: '#f4c21b' } as Record<PlayerColor, string>)[color], borderColor: selectedColor === color ? 'white' : 'transparent' }} />
+                  ))}
+                </div>
+                <span className="w-full text-xs font-medium capitalize text-muted-foreground">{colorName(selectedColor, language)}</span>
+              </div>
+            ))}
+          </div>
+        </section>
         <section className="grid overflow-hidden rounded-lg border border-border bg-card md:grid-cols-[1.05fr_0.95fr]">
           <div className="relative flex min-h-72 flex-col justify-between overflow-hidden bg-primary/5 p-6 sm:p-9">
             <div className="pointer-events-none absolute -right-10 -top-14 opacity-[0.12]" aria-hidden="true"><Dice6 className="h-64 w-64 rotate-12" /></div>
@@ -410,6 +442,7 @@ const Ludo: React.FC = () => {
             </Button>
           </div>
         </section>
+        </div>
       ) : (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px] xl:gap-8">
           <section className="relative min-w-0">
