@@ -67,6 +67,7 @@ const Ludo: React.FC = () => {
   const [theme, setTheme] = useState<LudoTheme>(() => restoredSave?.theme ?? 'classic');
   const [soundEnabled, setSoundEnabled] = useState(() => localStorage.getItem('ludo-sound') !== 'off');
   const [rolling, setRolling] = useState(false);
+  const [rollingFace, setRollingFace] = useState(1);
   const [moving, setMoving] = useState<{ player: number; token: number; progress: number } | null>(null);
   const [captureReaction, setCaptureReaction] = useState<{ attacker: PlayerColor; victims: PlayerColor[]; id: number } | null>(null);
   const [showRules, setShowRules] = useState(false);
@@ -78,6 +79,7 @@ const Ludo: React.FC = () => {
   const movingLockRef = useRef(false);
   const rollingLockRef = useRef(false);
   const reactionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const diceIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     if (!game) return;
@@ -99,6 +101,7 @@ const Ludo: React.FC = () => {
       if (aiTimerRef.current) clearTimeout(aiTimerRef.current);
       if (autoMoveTimerRef.current) clearTimeout(autoMoveTimerRef.current);
       if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
+      if (diceIntervalRef.current) clearInterval(diceIntervalRef.current);
       audioContextRef.current?.close().catch(() => undefined);
     };
   }, []);
@@ -138,6 +141,7 @@ const Ludo: React.FC = () => {
     animationTimersRef.current = [];
     if (autoMoveTimerRef.current) clearTimeout(autoMoveTimerRef.current);
     if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
+    if (diceIntervalRef.current) clearInterval(diceIntervalRef.current);
     movingLockRef.current = false;
     rollingLockRef.current = false;
     setCaptureReaction(null);
@@ -151,8 +155,13 @@ const Ludo: React.FC = () => {
     if (rollingLockRef.current || movingLockRef.current || state.phase !== 'roll') return;
     rollingLockRef.current = true;
     setRolling(true);
+    setRollingFace(Math.floor(Math.random() * 6) + 1);
+    if (diceIntervalRef.current) clearInterval(diceIntervalRef.current);
+    diceIntervalRef.current = setInterval(() => setRollingFace(Math.floor(Math.random() * 6) + 1), 85);
     playSound('roll');
     const timer = setTimeout(() => {
+      if (diceIntervalRef.current) clearInterval(diceIntervalRef.current);
+      diceIntervalRef.current = null;
       rollingLockRef.current = false;
       setRolling(false);
       setGame((latest) => latest ? rollLudoDie(latest) : latest);
@@ -501,7 +510,7 @@ const Ludo: React.FC = () => {
                   <h2 className={`mt-1 truncate font-display text-2xl font-semibold ${activeColor ? COLOR_TEXT[activeColor] : ''}`}>{turnText}</h2>
                 </div>
                 <div className="ludo-die shrink-0" data-rolling={rolling} aria-label={currentGame.lastRoll ? `${t('ludo_last_roll')}: ${currentGame.lastRoll}` : t('ludo_dice_label')}>
-                  {(DIE_PIPS[currentGame.lastRoll ?? 1] ?? []).map((position) => <i key={position} style={{ gridArea: `${Math.floor(position / 3) + 1} / ${position % 3 + 1}` }} />)}
+                  {(DIE_PIPS[rolling ? rollingFace : (currentGame.lastRoll ?? 1)] ?? []).map((position) => <i key={position} style={{ gridArea: `${Math.floor(position / 3) + 1} / ${position % 3 + 1}` }} />)}
                 </div>
               </div>
               <p className="mt-3 min-h-5 text-sm text-muted-foreground" aria-live="polite">{currentGame.notice || (currentGame.phase === 'move' ? t('ludo_select_token') : '')}</p>
