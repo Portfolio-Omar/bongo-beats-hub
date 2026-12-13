@@ -101,6 +101,7 @@ const Index: React.FC = () => {
 
   // Sections that were removed from nav, now on homepage
   const quickLinks = [
+    { name: 'Wrapped Daily', path: '/wrapped', icon: Activity, desc: 'Your personal daily music recap', color: 'text-fuchsia-500' },
     { name: 'Discover Music', path: '/discover', icon: Sparkles, desc: 'Swipe to find your next favourite', color: 'text-pink-500' },
     { name: 'Fan Clubs', path: '/fan-clubs', icon: Users, desc: 'Join artist communities', color: 'text-amber-500' },
     { name: 'Bongo Music Quiz', path: '/quiz', icon: Trophy, desc: 'Test your music knowledge', color: 'text-violet-500' },
