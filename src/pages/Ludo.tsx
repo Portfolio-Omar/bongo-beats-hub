@@ -321,7 +321,12 @@ const Ludo: React.FC = () => {
             event.stopPropagation();
           }
         }}
-        className={`ludo-piece ludo-piece--${piece.color} p-0 ${isMoving ? 'ludo-piece--moving' : ''}`} data-moving={isMoving}
+        className={`ludo-piece ludo-piece--${piece.color} p-0 ${isMoving ? 'ludo-piece--moving' : ''}`}
+        style={{
+          '--pawn-color': ({ red: '#e32636', blue: '#1685e8', green: '#159447', yellow: '#f4c21b' } as Record<PlayerColor, string>)[piece.color],
+          backgroundColor: ({ red: '#e32636', blue: '#1685e8', green: '#159447', yellow: '#f4c21b' } as Record<PlayerColor, string>)[piece.color],
+        } as React.CSSProperties}
+        data-moving={isMoving}
       >
         <span className="text-[0.48rem] font-bold leading-none">{yard ? piece.tokenIndex + 1 : ''}</span>
       </Button>
