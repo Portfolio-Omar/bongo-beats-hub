@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { useQuery } from '@tanstack/react-query';
 import { 
   Play, Music2, Headphones, Heart, Sparkles, Mic2, Radio, LogIn, User, Trophy, Wallet, Zap,
-  ListMusic, Users, Clapperboard, BookOpen, MessageSquare, Download, Mic, TrendingUp
+  ListMusic, Users, Clapperboard, BookOpen, MessageSquare, Download, Mic, TrendingUp, Swords, Flame, ChevronRight
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import SongOfTheWeek from '@/components/ui-custom/SongOfTheWeek';
@@ -179,6 +179,52 @@ const Index: React.FC = () => {
             </motion.div>
           )}
         </motion.div>
+      </section>
+
+      {/* BeatArena spotlight */}
+      <section className="relative overflow-hidden px-4 py-16 sm:py-20">
+        <div className="absolute inset-0 bg-gradient-to-br from-[#071b2a] via-[#17102b] to-[#090d19]" />
+        <div className="absolute -left-20 top-0 h-72 w-72 rounded-full bg-cyan-500/20 blur-3xl" />
+        <div className="absolute -right-16 bottom-0 h-72 w-72 rounded-full bg-fuchsia-500/20 blur-3xl" />
+        <div className="container relative mx-auto max-w-6xl">
+          <motion.div initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
+            className="grid items-center gap-8 rounded-3xl border border-white/10 bg-white/[.06] p-6 shadow-2xl backdrop-blur-sm sm:p-10 lg:grid-cols-[1.15fr_.85fr]">
+            <div>
+              <Badge className="mb-4 border border-cyan-300/30 bg-cyan-400/10 text-cyan-200">
+                <Flame className="mr-1 h-3 w-3" /> FAN BATTLES · VOTE ANONYMOUSLY
+              </Badge>
+              <h2 className="text-4xl font-black tracking-tight text-white sm:text-5xl">
+                THE MUSIC <span className="bg-gradient-to-r from-cyan-300 via-fuchsia-300 to-amber-200 bg-clip-text text-transparent">ARENA</span>
+              </h2>
+              <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
+                Your favourite songs. Your favourite legends. One winner. Enter BeatArena, choose your side and let the fans decide who rules Bongo music.
+              </p>
+              <div className="mt-7 flex flex-wrap gap-3">
+                <Button asChild size="lg" className="h-12 bg-gradient-to-r from-cyan-500 to-fuchsia-600 px-6 font-bold text-white hover:brightness-110">
+                  <Link to="/beatarena"><Swords className="mr-2 h-5 w-5" />Enter BeatArena <ChevronRight className="ml-1 h-5 w-5" /></Link>
+                </Button>
+                <div className="flex items-center gap-2 rounded-lg border border-white/15 bg-black/20 px-4 py-2 text-sm text-slate-300">
+                  <Users className="h-4 w-4 text-cyan-300" /> No account needed to vote
+                </div>
+              </div>
+            </div>
+            <div className="relative mx-auto w-full max-w-md">
+              <div className="absolute inset-4 rounded-full bg-fuchsia-500/20 blur-3xl" />
+              <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4">
+                <div className="overflow-hidden rounded-2xl border border-cyan-300/40 bg-cyan-950/50 shadow-xl shadow-cyan-950/40">
+                  <img src={alikibaBg} alt="Ali Kiba" className="aspect-[4/5] w-full object-cover" />
+                  <div className="bg-cyan-950/90 p-2 text-center text-xs font-black tracking-wide text-cyan-100 sm:text-sm">TEAM ALI KIBA</div>
+                </div>
+                <div className="z-10 -mx-3 flex h-12 w-12 items-center justify-center rounded-full border border-fuchsia-300/50 bg-gradient-to-br from-fuchsia-600 to-rose-600 text-sm font-black italic text-white shadow-lg shadow-fuchsia-950/50 sm:h-16 sm:w-16 sm:text-lg">VS</div>
+                <div className="overflow-hidden rounded-2xl border border-fuchsia-300/40 bg-fuchsia-950/50 shadow-xl shadow-fuchsia-950/40">
+                  <img src={diamondPlatnumzBg} alt="Diamond Platnumz" className="aspect-[4/5] w-full object-cover" />
+                  <div className="bg-fuchsia-950/90 p-2 text-center text-xs font-black tracking-wide text-fuchsia-100 sm:text-sm">TEAM DIAMOND</div>
+                </div>
+              </div>
+              <p className="relative mt-4 text-center text-xs font-semibold uppercase tracking-[.25em] text-slate-400">Who owns the crown? You decide.</p>
+            </div>
+          </motion.div>
+        </div>
       </section>
 
       {/* Continue Listening */}
