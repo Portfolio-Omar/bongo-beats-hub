@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useRef, useCallback, useEffect } from 'react';
 import { Song } from '@/types/music';
+import { Capacitor } from '@capacitor/core';
+import { MediaSession } from '@capgo/capacitor-media-session';
 import { getOfflineAudioBlob } from '@/lib/offline-music';
 import { EQ_PRESETS, EQPreset, AudioFXState } from '@/hooks/useAudioFX';
 
@@ -112,6 +114,8 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const audioChainInitRef = useRef(false);
   const sleepIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const crossfadeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastMediaPositionUpdateRef = useRef(0);
+  const mediaActionsRef = useRef({ play: () => {}, pause: () => {}, next: () => {}, previous: () => {} });
 
   // Persist FX state
   useEffect(() => {
@@ -467,10 +471,99 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setFxState(p => ({ ...p, bassBoostGain: Math.max(0, Math.min(12, g)) }));
   }, []);
 
+  // Keep native lock-screen / notification actions connected to the latest player callbacks.
+  mediaActionsRef.current = {
+    play: () => {
+      const el = audioRef.current;
+      if (el) void el.play().then(() => setIsPlaying(true)).catch(error => console.warn('Media-session play failed:', error));
+    },
+    pause: () => {
+      audioRef.current?.pause();
+      setIsPlaying(false);
+    },
+    next: playNext,
+    previous: playPrevious,
+  };
+
+  // Android WebView needs a native MediaSession + mediaPlayback foreground service.
+  // The plugin owns the service lifecycle while playback is active.
+  useEffect(() => {
+    if (Capacitor.getPlatform() !== 'android') return;
+    const handlers: Array<[string, (details: { seekTime?: number | null }) => void]> = [
+      ['play', () => mediaActionsRef.current.play()],
+      ['pause', () => mediaActionsRef.current.pause()],
+      ['stop', () => mediaActionsRef.current.pause()],
+      ['nexttrack', () => mediaActionsRef.current.next()],
+      ['previoustrack', () => mediaActionsRef.current.previous()],
+      ['seekbackward', () => { if (audioRef.current) audioRef.current.currentTime = Math.max(0, audioRef.current.currentTime - 10); }],
+      ['seekforward', () => { if (audioRef.current) audioRef.current.currentTime = Math.min(audioRef.current.duration || Infinity, audioRef.current.currentTime + 10); }],
+      ['seekto', details => { if (audioRef.current && typeof details.seekTime === 'number') audioRef.current.currentTime = details.seekTime; }],
+    ];
+
+    handlers.forEach(([action, handler]) => {
+      void MediaSession.setActionHandler({ action: action as any }, handler as any)
+        .catch(error => console.warn('Could not register media action:', action, error));
+    });
+
+    return () => {
+      handlers.forEach(([action]) => {
+        void MediaSession.setActionHandler({ action: action as any }, null)
+          .catch(() => undefined);
+      });
+      void MediaSession.setPlaybackState({ playbackState: 'none' }).catch(() => undefined);
+    };
+  }, []);
+
+  // Publish the current track to Android's notification and lock screen.
+  useEffect(() => {
+    if (Capacitor.getPlatform() !== 'android') return;
+    if (!currentSong) {
+      void MediaSession.setPlaybackState({ playbackState: 'none' }).catch(() => undefined);
+      return;
+    }
+    void MediaSession.setMetadata({
+      title: currentSong.title,
+      artist: currentSong.artist,
+      album: 'Bongo Old Skool',
+      artwork: currentSong.cover_url ? [{ src: currentSong.cover_url, sizes: '512x512' }] : [],
+    }).catch(error => console.warn('Could not update media metadata:', error));
+  }, [currentSong]);
+
+  useEffect(() => {
+    if (Capacitor.getPlatform() !== 'android') return;
+    void MediaSession.setPlaybackState({
+      playbackState: currentSong ? (isPlaying ? 'playing' : 'paused') : 'none',
+    }).catch(error => console.warn('Could not update media playback state:', error));
+  }, [isPlaying, currentSong]);
+
+  // A foregrounded WebView may suspend its Web Audio graph while locked/backgrounded.
+  // Resume the graph when the app becomes visible again without interrupting playback.
+  useEffect(() => {
+    const resumeAudioGraph = () => {
+      if (document.visibilityState === 'visible' && isPlaying && webAudioCtxRef.current?.state === 'suspended') {
+        void webAudioCtxRef.current.resume().catch(() => undefined);
+      }
+    };
+    document.addEventListener('visibilitychange', resumeAudioGraph);
+    return () => document.removeEventListener('visibilitychange', resumeAudioGraph);
+  }, [isPlaying]);
+
   // --- Audio element handlers ---
   const handleTimeUpdate = useCallback(() => {
     if (!audioRef.current) return;
     setCurrentTime(audioRef.current.currentTime);
+
+    if (Capacitor.getPlatform() === 'android' && Date.now() - lastMediaPositionUpdateRef.current >= 4000) {
+      lastMediaPositionUpdateRef.current = Date.now();
+      const mediaDuration = audioRef.current.duration;
+      if (Number.isFinite(mediaDuration) && mediaDuration > 0) {
+        void MediaSession.setPositionState({
+          duration: mediaDuration,
+          position: audioRef.current.currentTime,
+          playbackRate: 1,
+        }).catch(() => undefined);
+      }
+    }
 
     // Crossfade: start fading out near end
     if (crossfadeEnabled && audioRef.current.duration) {
@@ -485,7 +578,16 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [crossfadeEnabled, crossfadeDuration, playlist, startCrossfadeToNext, playNext]);
 
   const handleLoadedMetadata = useCallback(() => {
-    if (audioRef.current) setDuration(audioRef.current.duration);
+    if (audioRef.current) {
+      setDuration(audioRef.current.duration);
+      if (Capacitor.getPlatform() === 'android' && Number.isFinite(audioRef.current.duration) && audioRef.current.duration > 0) {
+        void MediaSession.setPositionState({
+          duration: audioRef.current.duration,
+          position: audioRef.current.currentTime || 0,
+          playbackRate: 1,
+        }).catch(() => undefined);
+      }
+    }
   }, []);
 
   const handleEnded = useCallback(() => {
