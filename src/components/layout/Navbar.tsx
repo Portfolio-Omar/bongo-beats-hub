@@ -10,7 +10,7 @@ import { useLanguage } from '@/context/LanguageContext';
 import GamificationWidget from '@/components/gamification/GamificationWidget';
 import { useUnreadMessages } from '@/hooks/useUnreadMessages';
 import { Badge } from '@/components/ui/badge';
-import logo from '@/assets/logo.png';
+import logo from '@/assets/logo.svg';
 import NotificationBell from '@/components/notifications/NotificationBell';
 
 const Navbar: React.FC = () => {
