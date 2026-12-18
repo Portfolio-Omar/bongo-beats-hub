@@ -16,7 +16,7 @@ import { motion, AnimatePresence, Reorder } from 'framer-motion';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { Song } from '@/types/music';
-import logo from '@/assets/logo.png';
+import logo from '@/assets/logo.svg';
 import ThemeSelector, { PlayerTheme } from '@/components/player/ThemeSelector';
 import SongRating from '@/components/community/SongRating';
 import SongComments from '@/components/community/SongComments';
