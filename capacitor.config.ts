@@ -7,7 +7,7 @@ const config: CapacitorConfig = {
   bundledWebRuntime: false,
   server: {
     // Load the live Netlify site so published web changes appear in the installed app.
-    url: "https://oldskool.netlify.app",
+    url: "https://oldskoool.netlify.app",
     androidScheme: "https",
     cleartext: false,
   },
