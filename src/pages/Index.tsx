@@ -18,7 +18,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useAudio } from '@/context/AudioContext';
 import { supabase } from '@/integrations/supabase/client';
 import { Song } from '@/types/music';
-import logo from '@/assets/logo.png';
+import logo from '@/assets/logo.svg';
 import diamondPlatnumzBg from '@/assets/artist-diamond-platnumz.jpg';
 import alikibaBg from '@/assets/artist-alikiba.jpg';
 
