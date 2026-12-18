@@ -1,28 +1,24 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Progress } from '@/components/ui/progress';
 import { useAuth } from '@/context/AuthContext';
+import { useAudio } from '@/context/AudioContext';
 import { supabase } from '@/integrations/supabase/client';
-
-import { 
-  Download, Play, Pause, Search, Trash2, Music, Wifi, WifiOff, 
-  HardDrive, Loader2, CheckCircle 
+import {
+  Download, Play, Pause, Search, Trash2, Music, Wifi, WifiOff,
+  HardDrive, Loader2, CheckCircle, X, RefreshCw
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
-
-interface DownloadedSong {
-  id: string;
-  title: string;
-  artist: string;
-  cover_url: string | null;
-  blob_url: string;
-  size: number;
-  downloaded_at: number;
-}
+import type { Song } from '@/types/music';
+import {
+  deleteOfflineSong, getOfflineSongs, getOfflineStorageEstimate,
+  requestPersistentOfflineStorage, saveOfflineSong, type OfflineSongInfo
+} from '@/lib/offline-music';
 
 interface AvailableSong {
   id: string;
@@ -32,163 +28,201 @@ interface AvailableSong {
   cover_url: string | null;
 }
 
-const DB_NAME = 'bongo_downloads';
-const STORE_NAME = 'songs';
-
-const openDB = (): Promise<IDBDatabase> => {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => {
-      const db = req.result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME, { keyPath: 'id' });
-      }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-};
+interface DownloadProgress {
+  percent: number;
+  loaded: number;
+  total: number | null;
+}
 
 const Downloads: React.FC = () => {
   const { isAuthenticated } = useAuth();
+  const { playSong, currentSong, isPlaying, togglePlayPause } = useAudio();
   const navigate = useNavigate();
-  const [downloads, setDownloads] = useState<DownloadedSong[]>([]);
+  const [downloads, setDownloads] = useState<OfflineSongInfo[]>([]);
   const [availableSongs, setAvailableSongs] = useState<AvailableSong[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [downloading, setDownloading] = useState<Record<string, boolean>>({});
-  const [playingId, setPlayingId] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState<Record<string, DownloadProgress>>({});
   const [tab, setTab] = useState<'downloaded' | 'browse'>('downloaded');
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [online, setOnline] = useState(navigator.onLine);
+  const [storage, setStorage] = useState<{ usage: number; quota: number } | null>(null);
+  const aborters = useRef<Map<string, AbortController>>(new Map());
 
-  // Load downloaded songs from IndexedDB
-  const loadDownloads = async () => {
+  const loadDownloads = useCallback(async () => {
     try {
-      const db = await openDB();
-      const tx = db.transaction(STORE_NAME, 'readonly');
-      const store = tx.objectStore(STORE_NAME);
-      const req = store.getAll();
-      req.onsuccess = () => {
-        const songs = req.result as DownloadedSong[];
-        songs.sort((a, b) => b.downloaded_at - a.downloaded_at);
-        setDownloads(songs);
-      };
-    } catch {
-      console.error('Failed to load downloads');
+      const [songs, estimate] = await Promise.all([getOfflineSongs(), getOfflineStorageEstimate()]);
+      setDownloads(songs);
+      setStorage(estimate);
+    } catch (error) {
+      console.error('Failed to load offline library:', error);
+      toast.error(error instanceof Error ? error.message : 'Could not read offline music storage.');
     }
-  };
-
-  // Load available songs
-  useEffect(() => {
-    loadDownloads();
-    const fetchSongs = async () => {
-      const { data } = await supabase
-        .from('songs')
-        .select('id, title, artist, audio_url, cover_url')
-        .eq('published', true)
-        .order('title');
-      if (data) setAvailableSongs(data);
-    };
-    fetchSongs();
   }, []);
 
-  const downloadSong = async (song: AvailableSong) => {
-    setDownloading(prev => ({ ...prev, [song.id]: true }));
-    try {
-      const response = await fetch(song.audio_url);
-      const blob = await response.blob();
-      const blobUrl = URL.createObjectURL(blob);
+  useEffect(() => {
+    void requestPersistentOfflineStorage();
+    void loadDownloads();
+    const onOnline = () => setOnline(true);
+    const onOffline = () => setOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
 
-      const downloadedSong: DownloadedSong = {
+    const fetchSongs = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('songs')
+          .select('id, title, artist, audio_url, cover_url')
+          .eq('published', true)
+          .order('title');
+        if (error) throw error;
+        if (data) setAvailableSongs(data as AvailableSong[]);
+      } catch (error) {
+        console.warn('Could not refresh the online song catalogue:', error);
+      }
+    };
+    void fetchSongs();
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+      aborters.current.forEach(controller => controller.abort());
+      aborters.current.clear();
+    };
+  }, [loadDownloads]);
+
+  const downloadSong = async (song: AvailableSong) => {
+    if (!online) {
+      toast.error('Connect to the internet before downloading music.');
+      return;
+    }
+    if (aborters.current.has(song.id)) return;
+
+    const controller = new AbortController();
+    aborters.current.set(song.id, controller);
+    setDownloading(prev => ({ ...prev, [song.id]: { percent: 0, loaded: 0, total: null } }));
+
+    try {
+      const response = await fetch(song.audio_url, {
+        signal: controller.signal,
+        cache: 'no-store',
+      });
+      if (!response.ok) throw new Error(`The music server returned ${response.status}. Please try again.`);
+
+      const contentLength = Number(response.headers.get('content-length')) || null;
+      const chunks: BlobPart[] = [];
+      let loaded = 0;
+
+      if (response.body) {
+        const reader = response.body.getReader();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          loaded += value.byteLength;
+          setDownloading(prev => ({
+            ...prev,
+            [song.id]: {
+              loaded,
+              total: contentLength,
+              percent: contentLength ? Math.min(99, Math.round((loaded / contentLength) * 100)) : 0,
+            },
+          }));
+        }
+      } else {
+        const blob = await response.blob();
+        chunks.push(blob);
+        loaded = blob.size;
+      }
+
+      const blob = new Blob(chunks, {
+        type: response.headers.get('content-type') || 'audio/mpeg',
+      });
+      if (!blob.size) throw new Error('The downloaded audio file is empty. Please try again.');
+
+      await saveOfflineSong({
         id: song.id,
         title: song.title,
         artist: song.artist,
+        audio_url: song.audio_url,
         cover_url: song.cover_url,
-        blob_url: '', // We'll store the actual blob
+        audio_blob: blob,
         size: blob.size,
         downloaded_at: Date.now(),
-      };
-
-      const db = await openDB();
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      
-      // Store with blob data
-      store.put({ ...downloadedSong, audio_blob: blob, blob_url: blobUrl });
-      
-      await new Promise<void>((resolve, reject) => {
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
+        content_type: blob.type,
       });
 
-      toast.success(`Downloaded "${song.title}"`);
-      loadDownloads();
-    } catch (err) {
-      console.error('Download failed:', err);
-      toast.error('Failed to download song');
+      await loadDownloads();
+      setDownloading(prev => {
+        const next = { ...prev };
+        delete next[song.id];
+        return next;
+      });
+      toast.success(`"${song.title}" is saved for offline listening.`);
+    } catch (error) {
+      if (controller.signal.aborted) {
+        toast.info(`Download cancelled: ${song.title}`);
+      } else {
+        console.error('Offline download failed:', error);
+        const message = error instanceof DOMException && error.name === 'QuotaExceededError'
+          ? 'Your phone is low on storage. Delete some downloads and try again.'
+          : error instanceof Error ? error.message : 'Download failed. Check your connection and try again.';
+        toast.error(message);
+      }
+      setDownloading(prev => {
+        const next = { ...prev };
+        delete next[song.id];
+        return next;
+      });
     } finally {
-      setDownloading(prev => ({ ...prev, [song.id]: false }));
+      aborters.current.delete(song.id);
     }
   };
+
+  const cancelDownload = (id: string) => aborters.current.get(id)?.abort();
 
   const deleteSong = async (id: string) => {
     try {
-      const db = await openDB();
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).delete(id);
-      await new Promise<void>((r) => { tx.oncomplete = () => r(); });
-      toast.success('Song removed from downloads');
-      loadDownloads();
-      if (playingId === id) {
-        if (audioRef.current) audioRef.current.pause();
-        setPlayingId(null);
-      }
-    } catch {
-      toast.error('Failed to remove song');
+      await deleteOfflineSong(id);
+      await loadDownloads();
+      toast.success('Song removed from offline storage.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not remove this download.');
     }
   };
 
-  const playOffline = async (id: string) => {
-    if (playingId === id) {
-      if (audioRef.current) audioRef.current.pause();
-      setPlayingId(null);
+  const playOffline = async (song: OfflineSongInfo) => {
+    const selected = availableSongs.find(item => item.id === song.id);
+    const playableSong: Song = {
+      id: song.id,
+      title: song.title,
+      artist: song.artist,
+      genre: '',
+      year: '',
+      duration: '',
+      audio_url: song.audio_url || selected?.audio_url || '',
+      cover_url: song.cover_url || '',
+      created_at: '',
+      published: true,
+      download_count: 0,
+    };
+    if (currentSong?.id === song.id && isPlaying) {
+      togglePlayPause();
       return;
     }
-
-    try {
-      const db = await openDB();
-      const tx = db.transaction(STORE_NAME, 'readonly');
-      const store = tx.objectStore(STORE_NAME);
-      const req = store.get(id);
-      req.onsuccess = () => {
-        const data = req.result;
-        if (data?.audio_blob) {
-          const url = URL.createObjectURL(data.audio_blob);
-          if (audioRef.current) audioRef.current.pause();
-          const audio = new Audio(url);
-          audio.play();
-          audio.onended = () => setPlayingId(null);
-          audioRef.current = audio;
-          setPlayingId(id);
-        }
-      };
-    } catch {
-      toast.error('Failed to play song');
-    }
+    await playSong(playableSong, [playableSong]);
   };
 
-  const isDownloaded = (id: string) => downloads.some(d => d.id === id);
-
-  const filteredAvailable = availableSongs.filter(s =>
-    s.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    s.artist.toLowerCase().includes(searchQuery.toLowerCase())
+  const isDownloaded = (id: string) => downloads.some(song => song.id === id);
+  const filteredAvailable = availableSongs.filter(song =>
+    song.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    song.artist.toLowerCase().includes(searchQuery.toLowerCase())
   );
-
-  const filteredDownloads = downloads.filter(s =>
-    s.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    s.artist.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredDownloads = downloads.filter(song =>
+    song.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    song.artist.toLowerCase().includes(searchQuery.toLowerCase())
   );
-
-  const totalSize = downloads.reduce((s, d) => s + d.size, 0);
+  const totalSize = downloads.reduce((sum, song) => sum + song.size, 0);
+  const formatSize = (bytes: number) => bytes >= 1024 * 1024
+    ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+    : `${(bytes / 1024).toFixed(0)} KB`;
 
   if (!isAuthenticated) {
     return (
@@ -202,23 +236,28 @@ const Downloads: React.FC = () => {
 
   return (
     <div className="container max-w-4xl py-6 sm:py-12">
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between gap-3 mb-6">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold flex items-center gap-2">
-            <Download className="h-6 w-6 text-primary" />
-            Downloads
+            <Download className="h-6 w-6 text-primary" /> Downloads
           </h1>
           <p className="text-muted-foreground text-sm mt-1 flex items-center gap-2">
-            <WifiOff className="h-4 w-4" /> Listen offline without internet
+            {online ? <Wifi className="h-4 w-4" /> : <WifiOff className="h-4 w-4" />}
+            {online ? 'Online — download music for offline listening' : 'Offline — your saved music is still available'}
           </p>
         </div>
-        <Badge variant="secondary" className="flex items-center gap-1">
-          <HardDrive className="h-3 w-3" />
-          {downloads.length} songs • {(totalSize / (1024 * 1024)).toFixed(1)}MB
+        <Badge variant="secondary" className="flex items-center gap-1 shrink-0">
+          <HardDrive className="h-3 w-3" /> {downloads.length} songs · {formatSize(totalSize)}
         </Badge>
       </div>
 
-      {/* Tab switcher */}
+      {storage && (
+        <p className="text-xs text-muted-foreground mb-4">
+          Device storage used by this app: {formatSize(storage.usage)}
+          {storage.quota ? ` of ${formatSize(storage.quota)} available to the app` : ''}
+        </p>
+      )}
+
       <div className="flex gap-2 mb-6">
         <Button variant={tab === 'downloaded' ? 'default' : 'outline'} onClick={() => setTab('downloaded')} className="gap-2">
           <WifiOff className="h-4 w-4" /> My Downloads ({downloads.length})
@@ -228,10 +267,9 @@ const Downloads: React.FC = () => {
         </Button>
       </div>
 
-      {/* Search */}
       <div className="relative mb-4">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input placeholder="Search songs..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="pl-9" />
+        <Input placeholder="Search songs..." value={searchQuery} onChange={event => setSearchQuery(event.target.value)} className="pl-9" />
       </div>
 
       {tab === 'downloaded' ? (
@@ -240,77 +278,81 @@ const Downloads: React.FC = () => {
             <div className="text-center py-16">
               <Download className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
               <h3 className="text-lg font-semibold mb-2">No downloaded songs</h3>
-              <p className="text-muted-foreground mb-4">Download songs to listen offline</p>
+              <p className="text-muted-foreground mb-4">Save songs while online, then play them here without data.</p>
               <Button onClick={() => setTab('browse')}>Browse Songs</Button>
             </div>
-          ) : (
-            filteredDownloads.map(song => (
-              <Card key={song.id} className="border-border hover:border-primary/30 transition-colors">
-                <CardContent className="p-3 flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center flex-shrink-0 overflow-hidden">
-                    {song.cover_url ? (
-                      <img src={song.cover_url} alt="" className="w-full h-full object-cover" />
-                    ) : (
-                      <Music className="h-5 w-5 text-muted-foreground" />
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium truncate">{song.title}</p>
-                    <p className="text-sm text-muted-foreground truncate">{song.artist}</p>
-                    <p className="text-xs text-muted-foreground">{(song.size / (1024 * 1024)).toFixed(1)}MB</p>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <Button size="icon" variant="ghost" className="h-9 w-9" onClick={() => playOffline(song.id)}>
-                      {playingId === song.id ? <Pause className="h-4 w-4 text-primary" /> : <Play className="h-4 w-4" />}
-                    </Button>
-                    <Button size="icon" variant="ghost" className="h-9 w-9 text-destructive" onClick={() => deleteSong(song.id)}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))
-          )}
+          ) : filteredDownloads.map(song => (
+            <Card key={song.id} className="border-border hover:border-primary/30 transition-colors">
+              <CardContent className="p-3 flex items-center gap-3">
+                <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center shrink-0 overflow-hidden">
+                  {song.cover_url ? <img src={song.cover_url} alt="" className="w-full h-full object-cover" /> : <Music className="h-5 w-5 text-muted-foreground" />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium truncate">{song.title}</p>
+                  <p className="text-sm text-muted-foreground truncate">{song.artist}</p>
+                  <p className="text-xs text-muted-foreground">{formatSize(song.size)} · Saved offline</p>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button size="icon" variant="ghost" className="h-9 w-9" onClick={() => void playOffline(song)}>
+                    {currentSong?.id === song.id && isPlaying ? <Pause className="h-4 w-4 text-primary" /> : <Play className="h-4 w-4" />}
+                  </Button>
+                  <Button size="icon" variant="ghost" className="h-9 w-9 text-destructive" onClick={() => void deleteSong(song.id)}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
         </div>
       ) : (
         <ScrollArea className="h-[60vh]">
           <div className="space-y-2">
-            {filteredAvailable.map(song => (
-              <Card key={song.id} className="border-border hover:border-primary/30 transition-colors">
-                <CardContent className="p-3 flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center flex-shrink-0 overflow-hidden">
-                    {song.cover_url ? (
-                      <img src={song.cover_url} alt="" className="w-full h-full object-cover" />
-                    ) : (
-                      <Music className="h-5 w-5 text-muted-foreground" />
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium truncate">{song.title}</p>
-                    <p className="text-sm text-muted-foreground truncate">{song.artist}</p>
-                  </div>
-                  {isDownloaded(song.id) ? (
-                    <Badge variant="secondary" className="gap-1 text-xs">
-                      <CheckCircle className="h-3 w-3" /> Saved
-                    </Badge>
-                  ) : (
-                    <Button size="sm" variant="outline" className="gap-1"
-                      disabled={downloading[song.id]}
-                      onClick={() => downloadSong(song)}>
-                      {downloading[song.id] ? (
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                      ) : (
-                        <Download className="h-3 w-3" />
+            {filteredAvailable.map(song => {
+              const progress = downloading[song.id];
+              const saved = isDownloaded(song.id);
+              return (
+                <Card key={song.id} className="border-border hover:border-primary/30 transition-colors">
+                  <CardContent className="p-3 flex items-center gap-3">
+                    <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center shrink-0 overflow-hidden">
+                      {song.cover_url ? <img src={song.cover_url} alt="" className="w-full h-full object-cover" /> : <Music className="h-5 w-5 text-muted-foreground" />}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium truncate">{song.title}</p>
+                      <p className="text-sm text-muted-foreground truncate">{song.artist}</p>
+                      {progress && (
+                        <div className="mt-2 space-y-1">
+                          <Progress value={progress.percent} className="h-1.5" />
+                          <p className="text-xs text-muted-foreground">
+                            {formatSize(progress.loaded)}{progress.total ? ` / ${formatSize(progress.total)}` : ' downloaded'}
+                            {progress.total ? ` · ${progress.percent}%` : ''}
+                          </p>
+                        </div>
                       )}
-                      {downloading[song.id] ? 'Saving...' : 'Save'}
-                    </Button>
-                  )}
-                </CardContent>
-              </Card>
-            ))}
+                    </div>
+                    {saved ? (
+                      <Badge variant="secondary" className="gap-1 text-xs shrink-0"><CheckCircle className="h-3 w-3" /> Saved</Badge>
+                    ) : progress ? (
+                      <Button size="icon" variant="outline" onClick={() => cancelDownload(song.id)} aria-label="Cancel download">
+                        <X className="h-4 w-4" />
+                      </Button>
+                    ) : (
+                      <Button size="sm" variant="outline" className="gap-1" disabled={!online} onClick={() => void downloadSong(song)}>
+                        <Download className="h-3 w-3" /> Save
+                      </Button>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })}
+            {!online && <p className="text-sm text-muted-foreground text-center py-4">Connect to the internet to browse and download more songs.</p>}
           </div>
         </ScrollArea>
       )}
+      <div className="flex justify-end mt-4">
+        <Button variant="ghost" size="sm" className="gap-2" onClick={() => void loadDownloads()}>
+          <RefreshCw className="h-4 w-4" /> Refresh library
+        </Button>
+      </div>
     </div>
   );
 };
