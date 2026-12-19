@@ -115,6 +115,7 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const sleepIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const crossfadeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastMediaPositionUpdateRef = useRef(0);
+  const lastUiTimeUpdateRef = useRef(-1);
   const mediaActionsRef = useRef({ play: () => {}, pause: () => {}, next: () => {}, previous: () => {} });
 
   // Persist FX state
@@ -212,14 +213,17 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const el = audioRef.current;
     if (!el) return;
     const handlePlay = () => {
-      if (!audioChainInitRef.current) initAudioChain();
+      // Keep Android's WebView on the lightweight native audio-element path by default.
+      // Building a 10-band Web Audio graph on every first play can stall low-memory phones.
+      const fxNeeded = fxState.eqEnabled || fxState.bassBoostEnabled || fxState.volumeBoost !== 100;
+      if (!audioChainInitRef.current && (Capacitor.getPlatform() !== 'android' || fxNeeded)) initAudioChain();
       if (webAudioCtxRef.current?.state === 'suspended') {
-        webAudioCtxRef.current.resume();
+        void webAudioCtxRef.current.resume().catch(() => undefined);
       }
     };
     el.addEventListener('play', handlePlay);
     return () => el.removeEventListener('play', handlePlay);
-  }, [initAudioChain]);
+  }, [initAudioChain, fxState.eqEnabled, fxState.bassBoostEnabled, fxState.volumeBoost]);
 
   // Sync EQ bands
   useEffect(() => {
@@ -551,9 +555,15 @@ export const AudioProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // --- Audio element handlers ---
   const handleTimeUpdate = useCallback(() => {
     if (!audioRef.current) return;
-    setCurrentTime(audioRef.current.currentTime);
+    const playbackTime = audioRef.current.currentTime;
+    // The browser fires timeupdate several times per second. Avoid rerendering the
+    // entire audio context tree on every event, especially on lower-memory Android phones.
+    if (Math.floor(playbackTime) !== Math.floor(lastUiTimeUpdateRef.current)) {
+      lastUiTimeUpdateRef.current = playbackTime;
+      setCurrentTime(playbackTime);
+    }
 
-    if (Capacitor.getPlatform() === 'android' && Date.now() - lastMediaPositionUpdateRef.current >= 4000) {
+    if (Capacitor.getPlatform() === 'android' && Date.now() - lastMediaPositionUpdateRef.current >= 10000) {
       lastMediaPositionUpdateRef.current = Date.now();
       const mediaDuration = audioRef.current.duration;
       if (Number.isFinite(mediaDuration) && mediaDuration > 0) {
